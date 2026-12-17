@@ -1,65 +1,271 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Christmas Origami Room — 3D</title>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<!-- Three.js via import map (ES modules) -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Christmas Paper Room — Happy Christmas</title>
+<meta name="description" content="Tear open the cover, wander a warm Christmas room, and unfold the paper animals on the table to read the note inside each one.">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
 </script>
-<link rel="stylesheet" href="style.css?v=18" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<noscript><style>
+  #cover,#loader,#hint,#animal-list,#sound-toggle{display:none!important}
+  #fallback{display:block!important}
+  #scroll-space{display:none}
+</style></noscript>
 </head>
 <body>
+<a class="skip-link" href="#animal-list">Skip to the paper animals</a>
 
-<!-- tear-open cover -->
-<div id="cover" title="Click to open">
-  <div class="tear-half tear-left"><div class="cover-text"><h1>Happy<br>Christmas</h1><p>click to tear open</p></div></div>
-  <div class="tear-half tear-right"><div class="cover-text"><h1>Happy<br>Christmas</h1><p>click to tear open</p></div></div>
-  <div class="snow" id="snow"></div>
-</div>
-
-<div id="loader"><div class="loader-box">🎄 building the room…<div class="bar"><i id="load-bar"></i></div><span id="load-text">loading models</span></div></div>
-
-<!-- 3D canvas pinned while scrolling -->
-<div id="stage">
-  <canvas id="scene3d"></canvas>
-  <div id="hint">scroll — the camera walks to the desk ↓</div>
-  <aside id="card" hidden>
-    <button id="card-close" aria-label="Close">×</button>
-    <h2 id="card-title"></h2><p id="card-body"></p><p id="card-meta"></p>
-  </aside>
-  <div id="vignette"></div>
-</div>
-
-<!-- inspect mode: animal flies up, room blurs behind (backdrop-filter) -->
-<div id="inspect" hidden>
-  <canvas id="inspect3d"></canvas>
-  <div id="inspect-ui">
-    <h2 id="inspect-title"></h2>
-    <p id="inspect-body"></p>
-    <p class="inspect-hint">drag to rotate · scroll to zoom · <b>double-click to unfold</b></p>
-    <button id="inspect-unfold">✉ unfold it</button>
-    <button id="inspect-close">✕ put it back</button>
+<!-- Tear-open cover -->
+<div id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title">
+  <div class="cover-half cover-left" aria-hidden="true"></div>
+  <div class="cover-half cover-right" aria-hidden="true"></div>
+  <div class="cover-content">
+    <p class="cover-kicker">a letter, folded into a room</p>
+    <h1 id="cover-title">Happy<br>Christmas</h1>
+    <p class="cover-sub">Inside: a warm room, a wooden table,<br>and four paper animals with something to say.</p>
+    <button id="cover-tear" type="button">Tear it open ✂</button>
+    <p class="cover-note">Sound stays off until you turn it on.</p>
   </div>
 </div>
 
-<!-- scroll length that drives the camera path -->
-<div id="scroll-space"></div>
+<!-- Loader -->
+<div id="loader" role="status" aria-label="Loading the room">
+  <div class="loader-card">
+    <p class="loader-title">Lighting the fire…</p>
+    <div class="loader-track"><div id="loader-bar"></div></div>
+    <p id="loader-label">Warming up the room</p>
+  </div>
+</div>
 
-<section class="chapter" id="music"><h2>🎵 Music Directory</h2><p>Coming soon — carols and cozy tracks will live here.</p></section>
-<section class="chapter" id="clay"><h2>🏺 Clay Modeling</h2><p>Coming soon — clay creations gallery will live here.</p></section>
-<footer>
-  Made with paper, pixels and cocoa · Merry Christmas 🎄<br>
-  <small>Origami models by <a href="https://vinish.dev/free-3d-models/papercraft">vinish.dev</a> (CC BY 4.0) ·
-  Furniture from <a href="https://3dassets.dev/packs/bedroom-and-living-room-furniture">3DAssets.dev</a> (CC0)</small>
+<!-- 3D stage -->
+<main id="stage" aria-label="Christmas room">
+  <canvas id="scene3d" aria-label="A warmly lit Christmas room with origami animals on the table. Use the animal buttons to inspect one."></canvas>
+</main>
+
+<p id="hint" class="pill">Scroll to walk to the table · click a paper animal</p>
+
+<!-- Animal card (shown as the camera pauses at each animal) -->
+<aside id="animal-card" class="pill-card" hidden aria-labelledby="card-title">
+  <h2 id="card-title"></h2>
+  <p id="card-body"></p>
+  <p id="card-meta"></p>
+  <button id="card-inspect" type="button">Pick it up</button>
+</aside>
+
+<!-- Keyboard / DOM animal list -->
+<nav id="animal-list" aria-label="Paper animals on the table">
+  <span class="nav-label" aria-hidden="true">On the table</span>
+  <button type="button" data-animal="crane">🕊 Crane</button>
+  <button type="button" data-animal="fox">🦊 Fox</button>
+  <button type="button" data-animal="duck">🦆 Duck</button>
+  <button type="button" data-animal="dog">🐶 Dog</button>
+</nav>
+
+<button id="sound-toggle" type="button" aria-pressed="false" aria-label="Turn sound on">🔇 Sound off</button>
+
+<!-- Inspect overlay: animal flies up over the blurred room -->
+<section id="inspect" hidden role="dialog" aria-modal="true" aria-labelledby="inspect-title">
+  <canvas id="inspect3d" aria-label="The paper animal, up close. Drag to turn it, scroll or pinch to zoom."></canvas>
+  <div id="inspect-caption" class="pill-card">
+    <h2 id="inspect-title"></h2>
+    <p id="inspect-body"></p>
+    <p id="inspect-hint">Drag to turn it · double-click to unfold</p>
+    <div class="inspect-actions">
+      <button id="inspect-unfold" type="button">Unfold it</button>
+      <button id="inspect-close" type="button">Put it back</button>
+    </div>
+  </div>
+</section>
+
+<p id="live-region" class="visually-hidden" aria-live="polite" role="status"></p>
+
+<!-- Scroll runway that drives the camera walk -->
+<div id="scroll-space" aria-hidden="true"></div>
+
+<!-- Music directory -->
+<section id="music" class="content-section" aria-labelledby="music-title">
+  <div class="section-inner">
+    <p class="section-kicker">the music directory</p>
+    <h2 id="music-title">Carols by the fire</h2>
+    <p class="section-lede">No audio files here — each carol is played live by a tiny
+      WebAudio piano in your browser, soft and a little sleepy, the way it should sound
+      after dinner. Press play when you're ready; nothing starts on its own.</p>
+    <ul class="track-list">
+      <li class="track" data-track-card="silent-night">
+        <div>
+          <h3>Silent Night</h3>
+          <p>The slow one. A music-box lullaby for the last candle still burning.</p>
+          <p class="track-meta">Piano loop · gentle 3/4 · public-domain carol</p>
+        </div>
+        <button type="button" class="track-play" data-track="silent-night" aria-pressed="false">▶ Play</button>
+      </li>
+      <li class="track" data-track-card="o-christmas-tree">
+        <div>
+          <h3>O Christmas Tree</h3>
+          <p>For standing back and admiring the tree you definitely decorated evenly.</p>
+          <p class="track-meta">Piano loop · steady 3/4 · public-domain carol</p>
+        </div>
+        <button type="button" class="track-play" data-track="o-christmas-tree" aria-pressed="false">▶ Play</button>
+      </li>
+      <li class="track" data-track-card="jingle-bells">
+        <div>
+          <h3>Jingle Bells</h3>
+          <p>The one everyone can hum. Sleigh optional, hot cocoa strongly encouraged.</p>
+          <p class="track-meta">Piano loop · bouncy 4/4 · public-domain carol</p>
+        </div>
+        <button type="button" class="track-play" data-track="jingle-bells" aria-pressed="false">▶ Play</button>
+      </li>
+      <li class="track" data-track-card="we-wish-you">
+        <div>
+          <h3>We Wish You a Merry Christmas</h3>
+          <p>The goodbye song — sung at the door, coats half on, nobody actually leaving.</p>
+          <p class="track-meta">Piano loop · lilting 3/4 · public-domain carol</p>
+        </div>
+        <button type="button" class="track-play" data-track="we-wish-you" aria-pressed="false">▶ Play</button>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- Clay modelling gallery -->
+<section id="clay" class="content-section" aria-labelledby="clay-title">
+  <div class="section-inner">
+    <p class="section-kicker">the clay shelf</p>
+    <h2 id="clay-title">Little clay things</h2>
+    <p class="section-lede">Paper gets the table, but clay gets the shelf. A small gallery
+      of hand-squished Christmas figures — every fingerprint left in on purpose.</p>
+    <div class="clay-grid">
+      <article class="clay-card">
+        <svg viewBox="0 0 200 160" role="img" aria-label="A clay snowman with a carrot nose and a red scarf">
+          <defs><radialGradient id="clay-snow" cx="38%" cy="30%"><stop offset="0%" stop-color="#fffdf6"/><stop offset="100%" stop-color="#d9e2ee"/></radialGradient></defs>
+          <ellipse cx="100" cy="146" rx="62" ry="9" fill="#000" opacity=".18"/>
+          <circle cx="100" cy="112" r="36" fill="url(#clay-snow)"/>
+          <circle cx="100" cy="62" r="25" fill="url(#clay-snow)"/>
+          <path d="M72 80 q28 12 56 0 l-4 14 q-24 9-48 0z" fill="#b3392e"/>
+          <path d="M122 88 l6 30 -14 3 -4-28z" fill="#9c2d24"/>
+          <polygon points="100,60 128,65 100,69" fill="#e87c2a"/>
+          <circle cx="91" cy="56" r="3.2" fill="#2b2320"/><circle cx="109" cy="56" r="3.2" fill="#2b2320"/>
+          <circle cx="100" cy="106" r="3.4" fill="#2b2320"/><circle cx="100" cy="120" r="3.4" fill="#2b2320"/>
+          <path d="M66 104 q-24-8-34-26" stroke="#7a4a2b" stroke-width="6" fill="none" stroke-linecap="round"/>
+          <path d="M134 104 q24-8 34-26" stroke="#7a4a2b" stroke-width="6" fill="none" stroke-linecap="round"/>
+        </svg>
+        <h3>The Snowman</h3>
+        <p>Two balls of white clay, one very serious carrot. The scarf is a flattened
+          coil, pressed on while everything was still soft.</p>
+        <p class="clay-meta">Air-dry clay · coil + pinch</p>
+      </article>
+      <article class="clay-card">
+        <svg viewBox="0 0 200 160" role="img" aria-label="A clay Christmas tree with round baubles and a star">
+          <defs><radialGradient id="clay-tree" cx="38%" cy="26%"><stop offset="0%" stop-color="#4d8a52"/><stop offset="100%" stop-color="#26512f"/></radialGradient></defs>
+          <ellipse cx="100" cy="148" rx="56" ry="8" fill="#000" opacity=".18"/>
+          <rect x="90" y="126" width="20" height="20" rx="5" fill="#7a4a2b"/>
+          <path d="M100 22 q34 40 44 66 q-44 14-88 0 q10-26 44-66z" fill="url(#clay-tree)"/>
+          <path d="M100 58 q42 44 54 74 q-54 16-108 0 q12-30 54-74z" fill="url(#clay-tree)" opacity=".92"/>
+          <polygon points="100,4 104,15 116,15 107,22 110,33 100,27 90,33 93,22 84,15 96,15" fill="#f2c14e"/>
+          <circle cx="82" cy="78" r="6" fill="#c9402f"/><circle cx="118" cy="92" r="6" fill="#f2c14e"/>
+          <circle cx="72" cy="112" r="6" fill="#7fb2d9"/><circle cx="128" cy="118" r="6" fill="#c9402f"/>
+          <circle cx="100" cy="104" r="6" fill="#e8e3d5"/>
+        </svg>
+        <h3>The Little Tree</h3>
+        <p>A cone of green clay, pinched into droopy branches. Baubles are tiny rolled
+          balls, squished on wherever they landed.</p>
+        <p class="clay-meta">Polymer clay · cone + pinch</p>
+      </article>
+      <article class="clay-card">
+        <svg viewBox="0 0 200 160" role="img" aria-label="A clay reindeer with a red nose and antlers">
+          <defs><radialGradient id="clay-deer" cx="38%" cy="28%"><stop offset="0%" stop-color="#c98a5a"/><stop offset="100%" stop-color="#96603a"/></radialGradient></defs>
+          <ellipse cx="100" cy="148" rx="58" ry="8" fill="#000" opacity=".18"/>
+          <path d="M76 44 q-16-22-30-24 M66 32 q-4-14 4-22 M124 44 q16-22 30-24 M134 32 q4-14-4-22"
+                stroke="#7a4a2b" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <ellipse cx="100" cy="112" rx="42" ry="34" fill="url(#clay-deer)"/>
+          <circle cx="100" cy="66" r="30" fill="url(#clay-deer)"/>
+          <ellipse cx="100" cy="80" rx="17" ry="13" fill="#e8c39a"/>
+          <circle cx="100" cy="72" r="7" fill="#c22f24"/>
+          <circle cx="88" cy="58" r="3.6" fill="#2b2320"/><circle cx="112" cy="58" r="3.6" fill="#2b2320"/>
+          <ellipse cx="68" cy="52" rx="11" ry="7" fill="#a9713f" transform="rotate(-28 68 52)"/>
+          <ellipse cx="132" cy="52" rx="11" ry="7" fill="#a9713f" transform="rotate(28 132 52)"/>
+          <path d="M74 92 q26 12 52 0 l-3 13 q-23 9-46 0z" fill="#2e6b3a"/>
+          <circle cx="100" cy="108" r="6" fill="#f2c14e"/>
+        </svg>
+        <h3>The Reindeer</h3>
+        <p>Antlers rolled from thin snakes of clay and bent before baking. The nose is
+          non-negotiably, defiantly red.</p>
+        <p class="clay-meta">Polymer clay · slab + coils</p>
+      </article>
+      <article class="clay-card">
+        <svg viewBox="0 0 200 160" role="img" aria-label="A clay mug of cocoa with marshmallows and steam">
+          <defs><radialGradient id="clay-mug" cx="36%" cy="26%"><stop offset="0%" stop-color="#d95f4b"/><stop offset="100%" stop-color="#9c3226"/></radialGradient></defs>
+          <ellipse cx="98" cy="148" rx="60" ry="8" fill="#000" opacity=".18"/>
+          <path d="M78 44 q6-14 0-26 M104 44 q6-14 0-26" stroke="#e8e3d5" stroke-width="6" fill="none" stroke-linecap="round" opacity=".85"/>
+          <path d="M138 74 q34 4 30 28 q-4 22-34 20" fill="none" stroke="#b0402f" stroke-width="13" stroke-linecap="round"/>
+          <path d="M52 58 h92 l-7 78 q-1 12-14 12 h-50 q-13 0-14-12z" fill="url(#clay-mug)"/>
+          <ellipse cx="98" cy="58" rx="46" ry="10" fill="#5b3423"/>
+          <rect x="72" y="46" width="20" height="15" rx="6" fill="#fff7ea" transform="rotate(-10 82 54)"/>
+          <rect x="102" y="44" width="20" height="15" rx="6" fill="#fff7ea" transform="rotate(12 112 52)"/>
+          <path d="M98 92 l4.5 9 10 1.4 -7.2 7 1.7 9.9 -9-4.7 -9 4.7 1.7-9.9 -7.2-7 10-1.4z" fill="#f6e3b8"/>
+        </svg>
+        <h3>The Cocoa Mug</h3>
+        <p>A pinch-pot mug, slightly lopsided, holding exactly two marshmallows.
+          The steam is clay too — it never cools down.</p>
+        <p class="clay-meta">Air-dry clay · pinch pot</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Accessible fallback: letters stay readable without WebGL -->
+<section id="fallback" class="content-section" hidden aria-labelledby="fallback-title">
+  <div class="section-inner">
+    <p class="section-kicker">the paper room, in plain paper</p>
+    <h2 id="fallback-title">The letters inside the animals</h2>
+    <p class="section-lede">The 3D room couldn't start on this device, so here is everything
+      it holds, unfolded flat. Nothing is lost — paper was always readable.</p>
+    <article class="letter">
+      <h3>🕊 The Crane</h3>
+      <p>The classic. Legend says a thousand cranes grant a wish — this one used its
+        wish on a warm room and good company.</p>
+      <blockquote>i love you</blockquote>
+    </article>
+    <article class="letter">
+      <h3>🦊 The Fox</h3>
+      <p>Orange paper, pointy ears, big tail. The clever one of the table, and the
+        first to steal a seat by the fire.</p>
+      <blockquote>i love you</blockquote>
+    </article>
+    <article class="letter">
+      <h3>🦆 The Duck</h3>
+      <p>A small yellow duck who wandered in from the snow and decided, sensibly,
+        to stay for cocoa.</p>
+      <blockquote>i love you</blockquote>
+    </article>
+    <article class="letter">
+      <h3>🐶 The Dog</h3>
+      <p>A white sitting dog, folded from one square — ears up, tail curled, waiting
+        by the firelight for you to come home.</p>
+      <blockquote>i love you</blockquote>
+    </article>
+    <button id="fallback-retry" type="button">Try the 3D room again</button>
+  </div>
+</section>
+
+<footer id="credits">
+  <p>The Christmas Paper Room · Room furniture models via
+    <a href="https://3dassets.dev" rel="noopener">3DAssets.dev</a> (CC0) ·
+    Origami animals are original folded-paper figures, modelled in Blender ·
+    Carols are public-domain melodies, played live with WebAudio — no audio files.</p>
+  <p>Merry Christmas. Fold something for someone.</p>
 </footer>
 
-<script type="module" src="script.js?v=18"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

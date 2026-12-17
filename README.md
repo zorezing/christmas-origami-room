@@ -1,32 +1,5 @@
-# christmas-origami-room
-
-A warm 3D Christmas website: tear-open greeting, then a real 3D room
-(Three.js). Scrolling dollies the camera into the room and pans it across
-the desk, inspecting each origami animal. Music directory and clay
-modeling sections coming later.
-
-Live: https://zorezing.github.io/christmas-origami-room/
-
-## Run it
-Open `index.html` via a local server (VS Code Live Server), or just use the live link.
-
-## Files
-- `index.html` — cover, loader, 3D stage, chapters
-- `style.css` — tear cover, inspect card, chapters
-- `script.js` — Three.js scene: room shell, fireplace, tree, window snow,
-  GLB model loading, GSAP ScrollTrigger camera path, raycast inspect
-
-## Libraries & free models
-- Three.js + GLTFLoader, GSAP ScrollTrigger (CDN)
-- Furniture GLBs (table, chairs, sofa, armchair, rug, lamps, bookcase):
-  3DAssets.dev "Bedroom and Living Room Furniture" pack, CC0
-- Origami GLBs (crane, fox, jumping frog, whale, boat):
-  vinish.dev papercraft pack, CC BY 4.0 (credit in site footer)
-- Later: Howler.js for the music directory
-
-## Roadmap
-- [x] Tear-open "Happy Christmas" cover
-- [x] Real 3D warm room with free furniture models
-- [x] Scroll camera: dolly in + pan over the desk, inspect origami
-- [ ] Music directory section
-- [ ] Clay modeling gallery section
+# The Christmas Paper Room
+Scratch rebuild per Christmas_Room_Technical_Blueprint.md (Rev 1.0).
+Vanilla Three.js WebGL2 modules (blueprint ADR allows vanilla instead of React/R3F): js/room.js, js/lighting.js, js/origami.js, js/state.js, js/camera.js, js/ui.js, js/main.js.
+Hybrid lighting: IBL + dynamic pendant/fire/table spot, bloom+ACES. Origami: Blender hinge-panel dog GLB + code hinge-panel fox/crane/duck, canonical fold timeline, inner note per animal.
+Credits: furniture CC0 via 3DAssets.dev; origami dog authored in Blender; other animals original code panels; carols public domain, WebAudio generated.
