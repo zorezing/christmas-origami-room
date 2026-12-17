@@ -501,20 +501,12 @@ const ANIMALS=[
 ];
 const animalMeshes=[];
 ANIMALS.forEach(a=>{
-ANIMALS.forEach(a=>{
-  const m=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
   const m=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
   m.position.set(a.x,DESK_Y,a.z); m.rotation.y=a.ry; m.scale.setScalar(a.s);
-  m.position.set(a.x,DESK_Y,a.z); m.rotation.y=a.ry; m.scale.setScalar(a.s);
-  m.userData.animal=a.id; a.obj=m; scene.add(m); animalMeshes.push(m);
   m.userData.animal=a.id; a.obj=m; scene.add(m); animalMeshes.push(m);
 });
-});
-/* cocoa mug + candle */
 /* cocoa mug + candle */
 const mug=new THREE.Group(); mug.position.set(-0.62,DESK_Y,0.14);
-const mug=new THREE.Group(); mug.position.set(-0.62,DESK_Y,0.14);
-const cup=new THREE.Mesh(new THREE.CylinderGeometry(.045,.04,.09,20),
 const cup=new THREE.Mesh(new THREE.CylinderGeometry(.045,.04,.09,20),
   new THREE.MeshStandardMaterial({ color:0xc1272d, roughness:.35 }));
 cup.position.y=.045; cup.castShadow=true; mug.add(cup); scene.add(mug);
