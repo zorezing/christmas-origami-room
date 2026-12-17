@@ -36,7 +36,7 @@ scene.background = new THREE.Color(0x140a05);
 scene.fog = new THREE.Fog(0x140a05, 12, 26);
 
 const camera = new THREE.PerspectiveCamera(46, 1, 0.05, 60);
-camera.position.set(4.6, 2.5, 5.6);
+camera.position.set(0, 2.7, 6.4); // front of room, looking slightly down
 const lookTarget = new THREE.Vector3(0, 0.95, -0.4); // what the camera aims at (animated)
 
 function resize() {
@@ -204,7 +204,7 @@ manager.onProgress = (url, done, total) => {
 manager.onLoad = () => document.getElementById('loader').classList.add('done');
 const loader = new GLTFLoader(manager);
 const CDN = id => `https://cdn.3dassets.dev/assets/${id}/v1/model.glb`;      // CC0 furniture
-const PAPER = n => `https://vinish-models.pages.dev/papercraft/${n}.glb`;     // CC BY origami
+const PAPER = n => `models/${n}.glb`;  // CC BY origami, hosted in-repo (their CDN blocks other origins)
 
 function place(url, x, y, z, ry = 0, s = 1) {
   return loader.loadAsync(url).then(g => {
@@ -231,15 +231,15 @@ place(CDN(38793),  2.0, 0, 1.9);                  // side table
 /* origami animals on the desk (desk top y = 0.77) */
 const DESK_Y = 0.775;
 const ANIMALS = [
-  { id:'crane', file:'origami-paper-crane',  x:-0.55, z:-0.18, ry:.5,  s:1.5,
+  { id:'crane', file:'origami-paper-crane',  x:-0.55, z:-0.18, ry:.5,  s:2.1,
     title:'🕊️ Origami Crane', body:'The classic of origami, folded in red paper with spread wings. Legend says 1,000 of these grant a wish — this one wishes you a warm Christmas.', meta:'Real folded-paper 3D model · CC BY vinish.dev' },
-  { id:'fox', file:'papercraft-fox', x:-0.08, z:-0.42, ry:.15, s:1.15,
+  { id:'fox', file:'papercraft-fox', x:-0.08, z:-0.42, ry:.15, s:1.5,
     title:'🦊 Papercraft Fox', body:'A faceted sitting fox in orange paper with a white chest and curled tail, sitting like it owns the desk.', meta:'Real papercraft 3D model · CC BY vinish.dev' },
-  { id:'frog', file:'origami-jumping-frog', x:0.38, z:-0.12, ry:-.4, s:1.6,
+  { id:'frog', file:'origami-jumping-frog', x:0.38, z:-0.12, ry:-.4, s:2.2,
     title:'🐸 Origami Jumping Frog', body:'Press its back and it jumps — the toy every origami beginner folds second, right after the boat.', meta:'Real folded-paper 3D model · CC BY vinish.dev' },
-  { id:'whale', file:'papercraft-whale', x:0.72, z:-0.5, ry:-.9, s:.95,
+  { id:'whale', file:'papercraft-whale', x:0.72, z:-0.5, ry:-.9, s:1.25,
     title:'🐳 Papercraft Whale', body:'A navy paper whale with a pale belly and a paper water spout, visiting the desk for the holidays.', meta:'Real papercraft 3D model · CC BY vinish.dev' },
-  { id:'boat', file:'origami-paper-boat', x:0.12, z:0.02, ry:.9, s:1.35,
+  { id:'boat', file:'origami-paper-boat', x:0.12, z:0.02, ry:.9, s:1.8,
     title:'⛵ Origami Boat', body:'The first thing most of us ever folded. Blue hull, tall white sail, sharp creases.', meta:'Real folded-paper 3D model · CC BY vinish.dev' },
 ];
 const animalMeshes = [];
@@ -287,7 +287,7 @@ canvas.addEventListener('pointerdown', e => {
   mouse.set((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(mouse, camera);
   const hit = ray.intersectObjects(animalMeshes, false)[0];
-  if (hit) inspect(hit.object.userData.animal);
+  if (hit) openInspect(hit.object.userData.animal);
 });
 
 /* ---------------- camera path: dolly in + pan across the desk ----------------
@@ -295,8 +295,8 @@ canvas.addEventListener('pointerdown', e => {
    glide left→right over the desktop, pausing at each origami →
    rise and pull back for a top-down farewell.                        */
 const shots = [
-  { pos:[4.6,2.5,5.6],   look:[0,0.95,-0.4] },   // wide establishing
-  { pos:[2.6,1.9,3.4],   look:[0,0.85,-0.3] },   // dolly in
+  { pos:[0,2.7,6.4],     look:[0,0.9,-0.4] },    // front, slightly looking down
+  { pos:[0.7,2.0,3.9],   look:[0,0.85,-0.3] },   // dolly in from the front
   { pos:[0.9,1.45,1.7],  look:[-0.2,0.82,-0.3] },// arrive at desk edge
   { pos:[-0.95,1.18,0.62], look:[-0.55,0.86,-0.18], animal:'crane' },
   { pos:[-0.42,1.15,0.45], look:[-0.08,0.88,-0.42], animal:'fox' },
@@ -304,7 +304,7 @@ const shots = [
   { pos:[0.42,1.16,0.35],  look:[0.72,0.88,-0.5],   animal:'whale' },
   { pos:[0.55,1.2,0.85],   look:[0.12,0.83,0.02],   animal:'boat' },
   { pos:[1.7,2.3,2.6],   look:[0,0.8,-0.3] },    // rise + pull back
-  { pos:[3.4,2.7,4.6],   look:[-0.4,1.0,-0.8] }, // farewell wide
+  { pos:[0,2.9,6.6],     look:[0,0.9,-0.5] },    // back to front wide
 ];
 const tl = gsap.timeline({
   scrollTrigger: { trigger:'#scroll-space', start:'top top', end:'bottom bottom', scrub:0.7 }
@@ -336,3 +336,249 @@ renderer.setAnimationLoop(() => {
   camera.lookAt(lookTarget);
   renderer.render(scene, camera);
 });
+
+/* ================================================================
+   INSPECT MODE — click an origami: it flies up over a blurred room.
+   Drag = rotate in 3D, wheel = zoom, double-click = UNFOLD.
+   Unfold method (from PAPERFOLD / OrigamiSimulator research):
+   every triangle gets two "homes" — its folded 3D position and its
+   place in a flat net computed by BFS-unfolding across shared
+   edges (real crease unfolding, edge lengths preserved).
+   Animation interpolates home→home, staggered by BFS depth, with a
+   sin(pi*t) arc lift so facets swing like rotating paper.
+   The flat net is textured as the inside of the paper, with a
+   handwritten note: "i love you".
+   ================================================================ */
+const inspectEl = document.getElementById('inspect');
+const iCanvas = document.getElementById('inspect3d');
+const iRenderer = new THREE.WebGLRenderer({ canvas: iCanvas, antialias: true, alpha: true });
+iRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+iRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+const iScene = new THREE.Scene();
+const iCamera = new THREE.PerspectiveCamera(38, 1, 0.01, 20);
+iScene.add(new THREE.AmbientLight(0xffe9c4, 0.75));
+const iKey = new THREE.DirectionalLight(0xfff1de, 2.4); iKey.position.set(2, 3, 3); iScene.add(iKey);
+const iFill = new THREE.DirectionalLight(0xffc9a0, 0.7); iFill.position.set(-3, 1, 2); iScene.add(iFill);
+
+let iGroup = null, iAnimal = null, unfold = { t: 0, target: 0, parts: [] };
+let rot = { x: 0.35, y: -0.5 }, zoom = 1, dragging = false, lastPX = 0, lastPY = 0;
+
+function noteTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fdf6e3'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(180,140,90,${Math.random()*.06})`;
+    g.fillRect(Math.random()*1024, Math.random()*1024, 2, 2); }
+  g.strokeStyle = 'rgba(160,110,70,.35)'; g.lineWidth = 2;      // crease lines
+  for (let i = 0; i <= 4; i++) {
+    g.beginPath(); g.moveTo(i*256, 0); g.lineTo(i*256, 1024); g.stroke();
+    g.beginPath(); g.moveTo(0, i*256); g.lineTo(1024, i*256); g.stroke();
+  }
+  g.beginPath(); g.moveTo(0,0); g.lineTo(1024,1024); g.stroke();
+  g.beginPath(); g.moveTo(1024,0); g.lineTo(0,1024); g.stroke();
+  g.fillStyle = '#a4133c'; g.textAlign = 'center';
+  g.font = 'italic 600 118px "Segoe Script", "Brush Script MT", cursive';
+  g.save(); g.translate(512, 500); g.rotate(-0.06);
+  g.fillText('i love you', 0, 0); g.restore();
+  g.font = '64px Georgia'; g.fillText('♥', 512, 640);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const noteTex = noteTexture();
+
+/* BFS triangle-net unfolding: returns flat 2D position per vertex + depth per triangle */
+function unfoldNet(pos) {  // pos: non-indexed Float32Array, 9 floats per triangle
+  const nTri = pos.length / 9;
+  const key = (x,y,z) => `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+  const edgeMap = new Map();
+  const triVerts = [];
+  for (let t = 0; t < nTri; t++) {
+    const v = [];
+    for (let k = 0; k < 3; k++) v.push(new THREE.Vector3(pos[t*9+k*3], pos[t*9+k*3+1], pos[t*9+k*3+2]));
+    triVerts.push(v);
+    for (let e = 0; e < 3; e++) {
+      const a = key(...v[e].toArray()), b = key(...v[(e+1)%3].toArray());
+      const ek = a < b ? a+'|'+b : b+'|'+a;
+      if (!edgeMap.has(ek)) edgeMap.set(ek, []);
+      edgeMap.get(ek).push(t);
+    }
+  }
+  const flat = new Array(nTri), depth = new Array(nTri).fill(-1);
+  const place = (t, p0, p1, p2) => { flat[t] = [p0, p1, p2]; };
+  // seed triangle 0 flat, preserving edge lengths
+  const [A,B,C] = triVerts[0];
+  const ab = A.distanceTo(B), ac = A.distanceTo(C), bc = B.distanceTo(C);
+  const cx = (ab*ab + ac*ac - bc*bc) / (2*ab), cy = Math.sqrt(Math.max(ac*ac - cx*cx, 0));
+  place(0, new THREE.Vector2(0,0), new THREE.Vector2(ab,0), new THREE.Vector2(cx,cy));
+  depth[0] = 0;
+  const queue = [0];
+  while (queue.length) {
+    const t = queue.shift(), v = triVerts[t], f = flat[t];
+    for (let e = 0; e < 3; e++) {
+      const i0 = e, i1 = (e+1)%3, i2 = (e+2)%3;
+      const a = key(...v[i0].toArray()), b = key(...v[i1].toArray());
+      const ek = a < b ? a+'|'+b : b+'|'+a;
+      for (const nb of edgeMap.get(ek) || []) {
+        if (nb === t || depth[nb] >= 0) continue;
+        const nv = triVerts[nb];
+        // find neighbour's shared edge indices + its free vertex
+        let s0=-1, s1=-1, free=-1;
+        for (let k = 0; k < 3; k++) {
+          const kk = key(...nv[k].toArray());
+          if (kk === a) s0 = k; else if (kk === b) s1 = k; else free = k;
+        }
+        if (s0 < 0 || s1 < 0 || free < 0) continue;
+        const P0 = f[i0], P1 = f[i1];
+        const d0 = nv[free].distanceTo(nv[s0]), d1 = nv[free].distanceTo(nv[s1]);
+        const L = P0.distanceTo(P1) || 1e-6;
+        const x = (L*L + d0*d0 - d1*d1) / (2*L);
+        const y = Math.sqrt(Math.max(d0*d0 - x*x, 0));
+        const dir = P1.clone().sub(P0).divideScalar(L);
+        const perp = new THREE.Vector2(-dir.y, dir.x);
+        // free vertex goes on the opposite side of the edge from this triangle's free vertex
+        const side = Math.sign(perp.dot(f[i2].clone().sub(P0))) || 1;
+        const Pf = P0.clone().add(dir.clone().multiplyScalar(x)).add(perp.multiplyScalar(-side*y));
+        const nf = []; nf[s0] = P0; nf[s1] = P1; nf[free] = Pf;
+        place(nb, nf[0], nf[1], nf[2]);
+        depth[nb] = depth[t] + 1; queue.push(nb);
+      }
+    }
+  }
+  // disconnected triangles: park them in a row below
+  let parkX = 0;
+  for (let t = 0; t < nTri; t++) if (depth[t] < 0) {
+    depth[t] = 6;
+    place(t, new THREE.Vector2(parkX, -0.3), new THREE.Vector2(parkX+0.05, -0.3), new THREE.Vector2(parkX+0.025, -0.25));
+    parkX += 0.06;
+  }
+  return { flat, depth, maxDepth: Math.max(...depth, 1) };
+}
+
+function buildUnfoldParts(source) {
+  const parts = [];
+  source.updateWorldMatrix(true, true);
+  source.traverse(m => {
+    if (!m.isMesh) return;
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    geo.applyMatrix4(m.matrixWorld);            // bake world transform (relative to group origin set later)
+    const pos = geo.attributes.position.array.slice();
+    const { flat, depth, maxDepth } = unfoldNet(pos);
+    // normalise flat net into [-0.5,0.5]^2 and centre folded shape
+    let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+    flat.forEach(tri => tri.forEach(p => { minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y); }));
+    const span = Math.max(maxX-minX, maxY-minY) || 1;
+    const flatPos = new Float32Array(pos.length), uv = new Float32Array(pos.length/3*2);
+    for (let t = 0; t < flat.length; t++) for (let k = 0; k < 3; k++) {
+      const p = flat[t][k], i = t*9+k*3;
+      flatPos[i]   = ((p.x-minX)/span - 0.5) * 0.9;
+      flatPos[i+1] = ((p.y-minY)/span - 0.5) * 0.9;
+      flatPos[i+2] = 0;
+      uv[(t*3+k)*2] = (p.x-minX)/span; uv[(t*3+k)*2+1] = (p.y-minY)/span;
+    }
+    const g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+    g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const mesh = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({
+      map: noteTex, roughness: .92, side: THREE.DoubleSide, flatShading: true,
+      transparent: true, opacity: 0 }));
+    mesh.visible = false;
+    parts.push({ mesh, folded: pos, flatPos, depth, maxDepth });
+  });
+  return parts;
+}
+
+function openInspect(id) {
+  const a = ANIMALS.find(x => x.id === id);
+  if (!a || !a.obj) return;
+  iAnimal = a; unfold = { t: 0, target: 0, parts: [] };
+  rot = { x: 0.35, y: -0.5 }; zoom = 1;
+  if (iGroup) iScene.remove(iGroup);
+  iGroup = new THREE.Group();
+  const clone = a.obj.clone(true);
+  clone.position.set(0,0,0); clone.rotation.set(0,0,0);
+  // centre + normalise size
+  const box = new THREE.Box3().setFromObject(clone);
+  const centre = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const s = 0.85 / Math.max(size.x, size.y, size.z);
+  clone.position.sub(centre.multiplyScalar(1)); clone.scale.setScalar(s);
+  const holder = new THREE.Group(); holder.add(clone);
+  clone.position.multiplyScalar(s);
+  iGroup.add(holder);
+  unfold.parts = buildUnfoldParts(clone);
+  unfold.parts.forEach(p => iGroup.add(p.mesh));
+  iGroup.position.y = -0.9;                       // fly-up start
+  iScene.add(iGroup);
+  document.getElementById('inspect-title').textContent = a.title;
+  document.getElementById('inspect-body').textContent = a.body;
+  inspectEl.hidden = false;
+  document.body.style.overflow = 'hidden';
+  gsap.to(iGroup.position, { y: 0.12, duration: 1.1, ease: 'power3.out' });
+  gsap.fromTo(iGroup.rotation, { y: -2.2 }, { y: 0, duration: 1.1, ease: 'power3.out' });
+  resizeInspect();
+}
+function closeInspect() {
+  gsap.to(iGroup.position, { y: -0.9, duration: .55, ease: 'power2.in',
+    onComplete: () => { inspectEl.hidden = true; document.body.style.overflow = ''; } });
+}
+document.getElementById('inspect-close').onclick = closeInspect;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !inspectEl.hidden) closeInspect(); });
+
+function resizeInspect() {
+  iRenderer.setSize(innerWidth, innerHeight);
+  iCamera.aspect = innerWidth / innerHeight; iCamera.updateProjectionMatrix();
+}
+addEventListener('resize', resizeInspect);
+
+iCanvas.addEventListener('pointerdown', e => { dragging = true; lastPX = e.clientX; lastPY = e.clientY; });
+addEventListener('pointerup', () => dragging = false);
+addEventListener('pointermove', e => {
+  if (!dragging || inspectEl.hidden) return;
+  rot.y += (e.clientX - lastPX) * 0.008;
+  rot.x = THREE.MathUtils.clamp(rot.x + (e.clientY - lastPY) * 0.008, -1.4, 1.4);
+  lastPX = e.clientX; lastPY = e.clientY;
+});
+iCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = THREE.MathUtils.clamp(zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.45, 2.6);
+}, { passive: false });
+iCanvas.addEventListener('dblclick', () => {
+  unfold.target = unfold.target ? 0 : 1;   // unfold ⇄ refold
+  document.querySelector('.inspect-hint').innerHTML = unfold.target
+    ? 'unfolding… double-click again to refold it'
+    : 'drag to rotate · scroll to zoom · <b>double-click to unfold</b>';
+});
+
+const easeIO = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2;
+function renderInspect() {
+  if (inspectEl.hidden || !iGroup) return;
+  unfold.t += (unfold.target - unfold.t) * 0.035;
+  const t = unfold.t;
+  iGroup.rotation.x = rot.x * (1 - t*0.85);
+  iGroup.rotation.y += ((rot.y) - iGroup.rotation.y) * 0.12 * (1 - t*0.7);
+  if (t < 0.02) iGroup.rotation.y += 0.004;               // gentle idle spin when folded
+  iCamera.position.set(0, 0.15, 1.55 * zoom);
+  iCamera.lookAt(0, 0.05, 0);
+  const showNet = t > 0.02;
+  unfold.parts.forEach(p => {
+    p.mesh.visible = showNet;
+    if (!showNet) return;
+    p.mesh.material.opacity = Math.min(1, t * 1.6);
+    const arr = p.mesh.geometry.attributes.position.array;
+    for (let tri = 0; tri < p.depth.length; tri++) {
+      const stage = p.depth[tri] / (p.maxDepth + 1);
+      const local = THREE.MathUtils.clamp((t - stage*0.55) / 0.45, 0, 1);
+      const e = easeIO(local), arc = Math.sin(Math.PI * e) * 0.16;
+      for (let k = 0; k < 3; k++) {
+        const i = tri*9 + k*3;
+        arr[i]   = p.folded[i]   + (p.flatPos[i]   - p.folded[i])   * e;
+        arr[i+1] = p.folded[i+1] + (p.flatPos[i+1] - p.folded[i+1]) * e;
+        arr[i+2] = p.folded[i+2] + (p.flatPos[i+2] - p.folded[i+2]) * e + arc;
+      }
+    }
+    p.mesh.geometry.attributes.position.needsUpdate = true;
+    p.mesh.geometry.computeVertexNormals();
+  });
+  // folded clone fades as the net takes over
+  iGroup.children[0].visible = t < 0.55;
+  iRenderer.render(iScene, iCamera);
+}
+setInterval(renderInspect, 1000/60);
