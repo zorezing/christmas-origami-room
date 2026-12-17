@@ -73,3 +73,6 @@ footer { position:relative; z-index:2; text-align:center; padding:2rem; color:#b
 footer a { color:#f2c894; }
 
 #inspect-ui{background:rgba(24,12,6,.55);border-radius:18px;padding:1rem 1.6rem;backdrop-filter:blur(6px)}
+
+#inspect-unfold { pointer-events:auto; margin-top:14px; margin-right:10px; cursor:pointer; background:#c1272d; color:#fff; border:none; border-radius:999px; padding:.6rem 1.4rem; font-size:1rem; }
+#inspect-unfold:hover { background:#e63946; }

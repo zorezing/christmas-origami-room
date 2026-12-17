@@ -57,12 +57,12 @@ addEventListener('resize', resize); resize();
 /* ---------- warm lighting like the reference ---------- */
 scene.add(new THREE.AmbientLight(0xffd9b0, 0.32));
 scene.add(new THREE.HemisphereLight(0xffe6c8, 0x4a2a18, 0.55));
-const pendantLight = new THREE.PointLight(0xffc37a, 22, 10, 1.7);
+const pendantLight = new THREE.PointLight(0xffc37a, 13, 10, 1.7);
 pendantLight.position.set(-0.55, 2.05, -0.15); pendantLight.castShadow = true;
 pendantLight.shadow.mapSize.set(1024, 1024); scene.add(pendantLight);
 const fireLight = new THREE.PointLight(0xff7a2c, 13, 8, 1.7);
 fireLight.position.set(-1.85, 0.75, -1.45); scene.add(fireLight);
-const sofaLamp = new THREE.PointLight(0xffb45e, 9, 6, 1.8);
+const sofaLamp = new THREE.PointLight(0xffb45e, 5.5, 6, 1.8);
 sofaLamp.position.set(2.35, 1.25, 0.95); scene.add(sofaLamp);
 const treeGlow = new THREE.PointLight(0xffd9a0, 6, 5, 1.8);
 treeGlow.position.set(1.75, 1.5, -1.35); scene.add(treeGlow);
@@ -168,10 +168,25 @@ const mouth = new THREE.Mesh(new THREE.BoxGeometry(.88, .92, .12),
   new THREE.MeshBasicMaterial({ color: 0x180a04 }));
 mouth.position.set(0, .56, .21); fire.add(mouth);
 const flames = [];
-for (let i = 0; i < 8; i++) {
-  const f = new THREE.Mesh(new THREE.ConeGeometry(.08+Math.random()*.07, .48+Math.random()*.4, 7),
-    new THREE.MeshBasicMaterial({ color: i%2 ? 0xe85d04 : 0xf48c06, transparent:true, opacity:.94 }));
-  f.position.set(-.28+i*.08, .44, .29); fire.add(f); flames.push(f);
+[[-.16,.1,.5],[.14,-.06,.42],[0,.22,.34]].forEach(([x,rz,len])=>{ // logs
+  const log=new THREE.Mesh(new THREE.CylinderGeometry(.05,.055,len,9),
+    new THREE.MeshStandardMaterial({ color:0x3d2412, roughness:1 }));
+  log.rotation.z=Math.PI/2+rz; log.position.set(x,.17,.3); fire.add(log); });
+for (let i = 0; i < 9; i++) { // soft layered teardrop flames, additive
+  const layer=i%3, f = new THREE.Mesh(new THREE.SphereGeometry(.11-layer*.025,12,12),
+    new THREE.MeshBasicMaterial({ color:[0xd9480f,0xf48c06,0xffd75e][layer],
+      transparent:true, opacity:.5+layer*.16, blending:THREE.AdditiveBlending, depthWrite:false }));
+  f.scale.set(1,2.1+Math.random()*.7,.55);
+  f.position.set(-.26+i*.065, .42+layer*.05, .3); f.userData.baseY=f.scale.y; fire.add(f); flames.push(f);
+}
+{ // radial glow sprite in firebox
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'), gr=g.createRadialGradient(64,64,2,64,64,62);
+  gr.addColorStop(0,'rgba(255,170,60,.85)'); gr.addColorStop(1,'rgba(255,90,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c),
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false }));
+  glow.scale.set(1.25,1.05,1); glow.position.set(0,.52,.34); fire.add(glow);
 }
 [-.48,.48].forEach((x,i) => {  // stockings with white cuffs
   const s = new THREE.Mesh(new THREE.BoxGeometry(.17,.46,.05),
@@ -205,9 +220,22 @@ function picture(x, y, z, ry, w=.62, h=.78, hue=210) {
 }
 picture(-1.9, 2.32, -ROOM.d/2+.05, 0, .72, .58, 215);   // above fireplace
 picture(0.15, 2.05, -ROOM.d/2+.05, 0, .55, .72, 28);    // centre back
-const wreath = new THREE.Mesh(new THREE.TorusGeometry(.21,.07,10,26),
-  new THREE.MeshStandardMaterial({ color:0x256b44, roughness:1, flatShading:true }));
-wreath.position.set(-2.68, 2.0, -0.7); wreath.rotation.y = Math.PI/2; scene.add(wreath);
+const wreath = new THREE.Group(); wreath.position.set(-2.68, 2.0, -0.7); wreath.rotation.y = Math.PI/2;
+wreath.add(new THREE.Mesh(new THREE.TorusGeometry(.21,.055,10,26),
+  new THREE.MeshStandardMaterial({ color:0x1e5636, roughness:1, flatShading:true })));
+for (let i=0;i<42;i++){ const a=i/42*Math.PI*2; // foliage puffs
+  const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.045+((i*7)%3)*.012,0),
+    new THREE.MeshStandardMaterial({ color:i%3?0x256b44:0x2f7d4f, roughness:1, flatShading:true }));
+  leaf.position.set(Math.cos(a)*.21,Math.sin(a)*.21,((i*5)%3-1)*.03); wreath.add(leaf);
+  if (i%4===0){ const berry=new THREE.Mesh(new THREE.SphereGeometry(.02,10,10),
+    new THREE.MeshStandardMaterial({ color:0xc1272d, roughness:.35 }));
+    berry.position.set(Math.cos(a)*.22,Math.sin(a)*.22,.055); wreath.add(berry); } }
+[-1,1].forEach(side=>{ const bow=new THREE.Mesh(new THREE.ConeGeometry(.055,.14,4),
+    new THREE.MeshStandardMaterial({ color:0xb01e28, roughness:.7, flatShading:true }));
+  bow.position.set(side*.07,-.27,.05); bow.rotation.z=side*1.15; wreath.add(bow); });
+const knot=new THREE.Mesh(new THREE.SphereGeometry(.035,10,10),
+  new THREE.MeshStandardMaterial({ color:0x8c1620, roughness:.7 }));
+knot.position.set(0,-.26,.06); wreath.add(knot); scene.add(wreath);
 
 /* window back-right with snowy night + curtains */
 const winG = new THREE.Group(); winG.position.set(1.95, 1.72, -ROOM.d/2 + 0.03);
@@ -226,11 +254,11 @@ const frameMat = new THREE.MeshStandardMaterial({ color:0x4a2f1a, roughness:.7 }
 scene.add(winG);
 const snowGeo = new THREE.BufferGeometry();
 const snowPos = new Float32Array(500*3);
-for (let i=0;i<500;i++){ snowPos[i*3]=1.25+Math.random()*1.4; snowPos[i*3+1]=Math.random()*2.9;
+for (let i=0;i<500;i++){ snowPos[i*3]=1.3+Math.random()*1.3; snowPos[i*3+1]=.82+Math.random()*1.82;
   snowPos[i*3+2]=-ROOM.d/2+.06; }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
 scene.add(new THREE.Points(snowGeo,
-  new THREE.PointsMaterial({ color:0xffffff, size:.02, transparent:true, opacity:.9 })));
+  new THREE.PointsMaterial({ color:0xffffff, size:.014, transparent:true, opacity:.85, depthWrite:false })));
 
 /* christmas tree right-back, by the window */
 const tree = new THREE.Group(); tree.position.set(1.62, 0, -1.32);
@@ -248,7 +276,7 @@ star.position.y=2.66; star.scale.y=1.5; tree.add(star);
 const bulbColors=[0xe63946,0xffd75e,0xf4a261,0xd9d9d9];
 const treeBulbs=[];
 for (let i=0;i<110;i++){
-  const t=i/110, ang=t*Math.PI*10, r=.76*(1-t*.74), y=.5+t*2.0;
+  const t=i/110, ang=t*Math.PI*10, r=.60*(1-t*.70), y=.55+t*1.95;
   const b=new THREE.Mesh(new THREE.SphereGeometry(i%4===0?.042:.024,10,10),
     new THREE.MeshStandardMaterial({ color:bulbColors[i%4], emissive:bulbColors[i%4],
       emissiveIntensity:i%4===0?.3:1.7, roughness:.3 }));
@@ -258,7 +286,7 @@ for (let i=0;i<110;i++){
 [[.45,.3,0xc1272d],[-.42,.26,0x256b44],[.05,.55,0xf4a261],[-.15,-.45,0x7a2e35]].forEach(([x,z,c])=>{
   const g=new THREE.Mesh(new THREE.BoxGeometry(.34,.24,.34),
     new THREE.MeshStandardMaterial({ color:c, roughness:.6 }));
-  g.position.set(x,.12,z); g.rotation.y=Math.random(); g.castShadow=true; tree.add(g);
+  g.position.set(x,.12,z); g.rotation.y=x*1.7; g.castShadow=true; tree.add(g);
   const rib=new THREE.Mesh(new THREE.BoxGeometry(.36,.25,.07),
     new THREE.MeshStandardMaterial({ color:0xffd75e, roughness:.5 }));
   rib.position.copy(g.position); rib.rotation.y=g.rotation.y; tree.add(rib);
@@ -305,13 +333,13 @@ place(CDN(38784), -1.15, 0, 0.42, Math.PI);            // chairs: front two
 place(CDN(38785),  0.05, 0, 0.42, Math.PI);
 place(CDN(38784), -1.15, 0, -0.72, 0);                 // back two
 place(CDN(38785),  0.05, 0, -0.72, 0);
-place(CDN(38778),  2.18, 0, 0.15, -Math.PI/2).then(o=>o&&o.traverse(m=>{if(m.isMesh&&m.material.color)m.material.color.multiplyScalar(.72);})); // sofa
+place(CDN(38778),  2.18, 0, 0.15, -Math.PI/2).then(o=>o&&o.traverse(m=>{if(m.isMesh&&m.material.color){m.material.color.multiplyScalar(.5); m.material.roughness=1;}})); // sofa
 place(CDN(38793),  2.35, 0, 1.35);                     // side table by sofa
 place(CDN(38799),  2.35, 0.6, 1.35);                   // lamp on side table
 place(CDN(38800), -0.05, 0, -1.78);                    // sideboard back-centre
 place(CDN(38799), -0.55, 0.84, -1.78, 0, .9);          // lamp on sideboard
 place(CDN(38810), -2.55, 0, -1.55, Math.PI/2, .92);    // bookcase left-back corner
-place(CDN(38780), -2.15, 0, 1.15, Math.PI*0.78);       // armchair front-left, angled to fire
+place(CDN(38780), -2.15, 0, 1.15, Math.PI*0.78).then(o=>o&&o.traverse(m=>{if(m.isMesh&&m.material.color)m.material.color.multiplyScalar(.78);})); // armchair
 
 /* ================================================================
    ORIGAMI FIGURES — folded-paper facets, two homes per vertex
@@ -449,32 +477,66 @@ const frogDef={ color:0x3f9142, sheetSize:.52, facets:[
    pivot sequentially when unfolding (no vertex morphing/melting). */
 function makePanels(earH, tailL, snout) {
   const hy=.38; // neck height; all profiles in absolute figure coords
+  // win:[start,end] in t-space (1=folded,0=flat): panels open one at a
+  // time — ear, then head, then tail, then leg — and refold in reverse.
   return [
-    { name:'body', pivot:[0,0], unfold:0, delay:0,
+    { name:'body', pivot:[0,0], unfold:0, win:[0,0], shade:.96, z:0,
       profile:[[-.18,.02],[-.16,.16],[-.09,.32],[-.02,hy],[.08,hy],[.11,.34],[.10,.16],[.14,0],[.05,0],[.03,.13],[-.05,.13],[-.07,0],[-.16,0]] },
-    { name:'tail', pivot:[-.17,.06], unfold:1.9, delay:.55,
+    { name:'tail', pivot:[-.17,.06], unfold:1.25, win:[.58,.34], shade:.90, z:-.014,
       profile:[[-.17,.08],[-.17-tailL,.16],[-.17-tailL+.03,.02],[-.17,.02]] },
-    { name:'head', pivot:[.03,hy], unfold:-1.85, delay:.3,
+    { name:'head', pivot:[.03,hy], unfold:-1.35, win:[.86,.60], shade:1.05, z:.014,
       profile:[[-.02,hy],[0,hy+earH],[.06,hy+.10],[.12,hy+earH-.02],[.15,hy+.09],[.15+snout,hy+.04],[.15+snout,hy-.02],[.08,hy-.03],[.10,hy-.06],[.01,hy-.04]] },
-    { name:'ear', pivot:[.06,hy+.08], unfold:2.4, delay:.7,
+    { name:'ear', pivot:[.06,hy+.08], unfold:1.5, win:[1,.88], shade:.80, z:.032,
       profile:[[.03,hy+.08],[.10,hy+.10],[.05,hy-.05]] },
-    { name:'leg', pivot:[.09,.14], unfold:-1.5, delay:.8,
+    { name:'leg', pivot:[.09,.14], unfold:-1.0, win:[.32,.10], shade:.87, z:.022,
       profile:[[.09,.14],[.14,.12],[.14,0],[.09,0]] },
   ];
 }
 dogDef.panels = makePanels(.22,.16,.13);
 foxDef.panels = makePanels(.27,.22,.15);
+craneDef.panels = [
+  { name:'body', pivot:[0,.08], unfold:0, win:[0,0], shade:.96, z:0,
+    profile:[[-.2,.06],[.18,.06],[0,.2]] },
+  { name:'wingL', pivot:[-.02,.14], unfold:1.15, win:[.86,.60], shade:1.04, z:.014,
+    profile:[[0,.2],[-.36,.36],[-.05,.1]] },
+  { name:'wingR', pivot:[.02,.14], unfold:-1.15, win:[.58,.34], shade:.90, z:-.014,
+    profile:[[0,.2],[.36,.36],[.05,.1]] },
+  { name:'neck', pivot:[.16,.08], unfold:-1.3, win:[1,.88], shade:1.0, z:.02,
+    profile:[[.16,.08],[.34,.32],[.44,.27],[.3,.25],[.24,.12]] },
+  { name:'tail', pivot:[-.18,.08], unfold:1.2, win:[.32,.10], shade:.87, z:.01,
+    profile:[[-.18,.08],[-.38,.24],[-.24,.1]] },
+];
+duckDef.panels = [
+  { name:'body', pivot:[0,0], unfold:0, win:[0,0], shade:.96, z:0,
+    profile:[[-.15,.06],[-.12,.12],[.02,.14],[.12,.05],[.08,0],[-.09,0],[-.14,.03]] },
+  { name:'tail', pivot:[-.14,.08], unfold:1.2, win:[.58,.34], shade:.90, z:-.012,
+    profile:[[-.24,.14],[-.15,.06],[-.12,.12]] },
+  { name:'head', pivot:[.04,.14], unfold:-1.3, win:[.86,.60], shade:1.05, z:.014,
+    profile:[[.02,.14],[.06,.24],[.14,.26],[.24,.20],[.25,.16],[.15,.14],[.12,.05]] },
+  { name:'wing', pivot:[-.02,.1], unfold:1.4, win:[1,.88], shade:.82, z:.03,
+    profile:[[0,.13],[.1,.05],[0,.03]] },
+];
+frogDef.panels = [
+  { name:'body', pivot:[0,0], unfold:0, win:[0,0], shade:.96, z:0,
+    profile:[[-.16,.03],[-.14,.10],[-.08,.13],[.07,.13],[.14,.10],[.16,.03],[.08,0],[-.08,0]] },
+  { name:'eyes', pivot:[0,.12], unfold:-1.2, win:[1,.88], shade:1.06, z:.016,
+    profile:[[-.08,.13],[-.06,.21],[-.01,.14],[.03,.21],[.07,.13]] },
+  { name:'legL', pivot:[-.14,.04], unfold:1.15, win:[.86,.60], shade:.88, z:.01,
+    profile:[[-.26,0],[-.16,.03],[-.08,0]] },
+  { name:'legR', pivot:[.14,.04], unfold:-1.15, win:[.58,.34], shade:.88, z:.01,
+    profile:[[.26,0],[.16,.03],[.08,0]] },
+];
 function buildPanelFigure(def) {
   const group = new THREE.Group(); group.userData.panels = [];
   def.panels.forEach(p => {
     const local = { color:def.color, sheetSize:def.sheetSize,
-      facets: prism(p.profile, .045, 1, 0) };
+      facets: prism(p.profile, .045, p.shade??1, 0) };
     const mesh = buildFigure(local);
     const hinge = new THREE.Group();
-    hinge.position.set(p.pivot[0], p.pivot[1], 0);
+    hinge.position.set(p.pivot[0], p.pivot[1], p.z||0);
     mesh.position.set(-p.pivot[0], -p.pivot[1], 0);
     hinge.add(mesh); group.add(hinge);
-    group.userData.panels.push({ hinge, unfold:p.unfold, delay:p.delay });
+    group.userData.panels.push({ hinge, unfold:p.unfold, win:p.win });
   });
   group.userData.isPanels = true;
   return group;
@@ -482,7 +544,8 @@ function buildPanelFigure(def) {
 function setPanelFold(group, t) {  // t:1 folded, 0 unfolded; panels open in sequence
   const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
   group.userData.panels.forEach(p => {
-    const local = THREE.MathUtils.clamp((t - p.delay*.7)/.3, 0, 1);
+    const [a,b] = p.win;
+    const local = a===b ? 1 : THREE.MathUtils.clamp((t-b)/(a-b), 0, 1);
     p.hinge.rotation.z = p.unfold * (1 - ease(local));
   });
 }
@@ -510,7 +573,12 @@ ANIMALS.forEach(a=>{
 const mug=new THREE.Group(); mug.position.set(-0.62,DESK_Y,0.14);
 const cup=new THREE.Mesh(new THREE.CylinderGeometry(.045,.04,.09,20),
   new THREE.MeshStandardMaterial({ color:0xc1272d, roughness:.35 }));
-cup.position.y=.045; cup.castShadow=true; mug.add(cup); scene.add(mug);
+cup.position.y=.045; cup.castShadow=true; mug.add(cup);
+const handle=new THREE.Mesh(new THREE.TorusGeometry(.032,.008,10,20,Math.PI),
+  cup.material); handle.position.set(.048,.05,0); handle.rotation.z=-Math.PI/2; mug.add(handle);
+const cocoa=new THREE.Mesh(new THREE.CircleGeometry(.04,20),
+  new THREE.MeshStandardMaterial({ color:0x3d2010, roughness:.25 }));
+cocoa.rotation.x=-Math.PI/2; cocoa.position.y=.088; mug.add(cocoa); scene.add(mug);
 const candle=new THREE.Group(); candle.position.set(0.42,DESK_Y,-0.55);
 const wax=new THREE.Mesh(new THREE.CylinderGeometry(.028,.03,.11,16),
   new THREE.MeshStandardMaterial({ color:0xfdf6e3, roughness:.6 }));
@@ -553,11 +621,13 @@ const shots=[
   { pos:[1.15,1.9,2.3],   look:[-0.2,0.85,-0.5] },
   { pos:[0,2.45,5.0],     look:[-0.2,0.9,-0.9] },
 ];
-const tl=gsap.timeline({ scrollTrigger:{ trigger:'#scroll-space', start:'top top', end:'bottom bottom', scrub:.7 } });
+const tl=gsap.timeline({ scrollTrigger:{ trigger:'#scroll-space', start:'top top', end:'bottom bottom', scrub:.7,
+  onUpdate:self=>{ // card = animal of nearest shot to current progress
+    const idx=Math.round(self.progress*(shots.length-1)), a=shots[idx].animal;
+    if(a) inspect(a); else card.hidden=true; } } });
 shots.slice(1).forEach((s,i)=>{
   tl.to(camera.position,{x:s.pos[0],y:s.pos[1],z:s.pos[2],duration:1,ease:'power1.inOut'},i)
-    .to(lookTarget,{x:s.look[0],y:s.look[1],z:s.look[2],duration:1,ease:'power1.inOut',
-      onComplete:()=>{ if(s.animal) inspect(s.animal); }},i);
+    .to(lookTarget,{x:s.look[0],y:s.look[1],z:s.look[2],duration:1,ease:'power1.inOut'},i);
 });
 gsap.to('#hint',{opacity:0,scrollTrigger:{trigger:'#scroll-space',start:'top top',end:'12% top',scrub:true}});
 
@@ -566,14 +636,14 @@ const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
   const t=clock.getElapsedTime();
   fireLight.intensity=12+Math.sin(t*11)*2+Math.sin(t*23+1)*1.4;
-  flames.forEach((f,i)=>{ f.scale.y=1+Math.sin(t*9+i*1.7)*.22; f.rotation.z=Math.sin(t*7+i)*.08; });
+  flames.forEach((f,i)=>{ f.scale.y=(f.userData.baseY||1)*(1+Math.sin(t*9+i*1.7)*.16); f.rotation.z=Math.sin(t*7+i)*.08; });
   flame.scale.y=1+Math.sin(t*13)*.18;
   candleLight.intensity=1.5+Math.sin(t*13)*.25;
   treeBulbs.forEach((b,i)=>b.material.emissiveIntensity=1.25+Math.sin(t*2.4+i*1.3)*.9);
   garlandBulbs.forEach((b,i)=>b.material.emissiveIntensity=1.7+Math.sin(t*3+i)*.6);
   star.rotation.y=t*.6;
   const p=snowGeo.attributes.position;
-  for(let i=0;i<p.count;i++){ let y=p.getY(i)-.0035; if(y<0)y=2.9; p.setY(i,y); }
+  for(let i=0;i<p.count;i++){ let y=p.getY(i)-.0035; if(y<.82)y=2.64; p.setY(i,y); }
   p.needsUpdate=true;
   camera.lookAt(lookTarget);
   composer.render();
@@ -590,7 +660,7 @@ iRenderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const iScene=new THREE.Scene();
 const iCamera=new THREE.PerspectiveCamera(38,1,.01,20);
 let iGroup=null, iMesh=null, unfoldT=0, unfoldTarget=0;
-let rot={x:.15,y:-.15}, zoom=1, dragging=false, lastPX=0, lastPY=0;
+let rot={x:.12,y:-.45}, zoom=1, dragging=false, lastPX=0, lastPY=0;
 
 function setFold(mesh,t){  // t: 1 = folded animal, 0 = flat sheet
   const f=mesh.userData.figure, arr=mesh.geometry.attributes.position.array;
@@ -611,11 +681,11 @@ function setFold(mesh,t){  // t: 1 = folded animal, 0 = flat sheet
 }
 function openInspect(id){
   const a=ANIMALS.find(x=>x.id===id); if(!a) return;
-  unfoldT=1; unfoldTarget=1; rot={x:.15,y:-.15}; zoom=1;
+  unfoldT=1; unfoldTarget=1; rot={x:.12,y:-.45}; zoom=1;
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
   iMesh=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
-  iMesh.scale.setScalar(1.05);
+  iMesh.scale.setScalar(.9);
   iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
   sheetPlane=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),
@@ -627,8 +697,9 @@ function openInspect(id){
   document.querySelector('.inspect-hint').innerHTML=
     'drag to rotate · scroll to zoom · <b>double-click to unfold</b>';
   inspectEl.hidden=false; document.body.style.overflow='hidden';
+  const ub=document.getElementById('inspect-unfold'); if(ub) ub.textContent='✉ unfold it';
   gsap.to(iGroup.position,{y:.30,duration:1.05,ease:'power3.out'});
-  gsap.fromTo(iGroup.rotation,{y:-2.0},{y:0,duration:1.05,ease:'power3.out'});
+  iGroup.rotation.set(rot.x,rot.y,0); // start in profile, no spin through back/edge-on
   resizeInspect();
 }
 function closeInspect(){
@@ -644,22 +715,26 @@ iCanvas.addEventListener('pointerdown',e=>{dragging=true;lastPX=e.clientX;lastPY
 addEventListener('pointerup',()=>dragging=false);
 addEventListener('pointermove',e=>{
   if(!dragging||inspectEl.hidden) return;
-  rot.y+=(e.clientX-lastPX)*.008;
+  rot.y=THREE.MathUtils.clamp(rot.y+(e.clientX-lastPX)*.008,-1.15,.75);
   rot.x=THREE.MathUtils.clamp(rot.x+(e.clientY-lastPY)*.008,-1.4,1.4);
   lastPX=e.clientX; lastPY=e.clientY;
 });
 iCanvas.addEventListener('wheel',e=>{ e.preventDefault();
   zoom=THREE.MathUtils.clamp(zoom*(e.deltaY>0?1.1:.9),.45,2.6); },{passive:false});
 let sheetPlane=null;
-iCanvas.addEventListener('dblclick',()=>{
+const unfoldBtn=document.getElementById('inspect-unfold');
+function toggleUnfold(){
   unfoldTarget=unfoldTarget?0:1;
   if(!unfoldTarget) gsap.to(rot,{x:.1,y:0,duration:1.6,ease:'power2.inOut'});
   document.querySelector('.inspect-hint').innerHTML=unfoldTarget
     ? 'drag to rotate · scroll to zoom · <b>double-click to unfold</b>'
     : 'unfolding…';
+  if(unfoldBtn) unfoldBtn.textContent=unfoldTarget?'✉ unfold it':'🐾 refold it';
   if(!unfoldTarget) setTimeout(()=>{ if(!unfoldTarget)
     document.querySelector('.inspect-hint').innerHTML='double-click again to refold it'; },3200);
-});
+}
+iCanvas.addEventListener('dblclick',toggleUnfold);
+if(unfoldBtn) unfoldBtn.onclick=toggleUnfold;
 setInterval(()=>{
   if(inspectEl.hidden||!iGroup) return;
   unfoldT+=(unfoldTarget-unfoldT)*.0075;
@@ -668,10 +743,10 @@ setInterval(()=>{
   const flat=1-unfoldT;
   iGroup.rotation.x=rot.x*(1-flat*.88);
   iGroup.rotation.y+=((rot.y)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
-  if(unfoldTarget===1&&!dragging) rot.y=-.15+Math.sin(performance.now()*.00045)*.38; // gentle sway, never edge-on
-  if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
-  if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);
-  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.10*o;});
+  if(unfoldTarget===1&&!dragging) rot.y=THREE.MathUtils.clamp(-.45+Math.sin(performance.now()*.00045)*.18,-.68,-.22); // sway around profile, never edge-on
+  if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.42)/.38,0,1);
+  if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.45)/.35,0,1);
+  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.45)/.35,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.10*o;});
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
