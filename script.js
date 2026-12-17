@@ -534,7 +534,7 @@ canvas.addEventListener('pointerup',e=>{
   if(performance.now()-downAt>350) return;
   mouse.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(mouse,camera);
-  const hit=ray.intersectObjects(animalMeshes,true)[0];
+  const hit=ray.intersectObjects(animalMeshes,true).find(h=>h.object.isMesh);
   if(hit){ let o=hit.object; while(o&&!o.userData.animal) o=o.parent;
     if(o) openInspect(o.userData.animal); }
 });
@@ -661,7 +661,7 @@ iCanvas.addEventListener('dblclick',()=>{
 });
 setInterval(()=>{
   if(inspectEl.hidden||!iGroup) return;
-  unfoldT+=(unfoldTarget-unfoldT)*.028;
+  unfoldT+=(unfoldTarget-unfoldT)*.011;
   if(Math.abs(unfoldTarget-unfoldT)<.001) unfoldT=unfoldTarget;
   if(iMesh.userData.isPanels) setPanelFold(iMesh,unfoldT); else setFold(iMesh,unfoldT);
   const flat=1-unfoldT;
@@ -670,7 +670,7 @@ setInterval(()=>{
   if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
   if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
   if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);
-  if(iMesh&&iMesh.userData.isPanels) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.18*o;});
+  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.18*o;});
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
