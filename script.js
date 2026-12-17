@@ -6,6 +6,11 @@
 // back = cream inside with "i love you" (custom shader, gl_FrontFacing).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -32,12 +37,19 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 const scene = new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
+scene.environmentIntensity=.32;
 scene.background = new THREE.Color(0x1a0e06);
 const camera = new THREE.PerspectiveCamera(44, 1, 0.05, 60);
 camera.position.set(0, 2.35, 4.9);
 const lookTarget = new THREE.Vector3(-0.2, 0.85, -0.9);
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.5,.65,.82);
+composer.addPass(bloom); composer.addPass(new OutputPass());
 function resize() {
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth,innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -55,6 +67,21 @@ sofaLamp.position.set(2.35, 1.25, 0.95); scene.add(sofaLamp);
 const treeGlow = new THREE.PointLight(0xffd9a0, 6, 5, 1.8);
 treeGlow.position.set(1.75, 1.5, -1.35); scene.add(treeGlow);
 
+/* contact shadows: soft AO discs grounding furniture */
+function contactShadow(x,z,rx,rz,op=.42){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'), gr=g.createRadialGradient(64,64,4,64,64,62);
+  gr.addColorStop(0,'rgba(0,0,0,.85)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(rx*2,rz*2),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:op,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,.012,z); m.renderOrder=1; scene.add(m);
+}
+contactShadow(-.55,-.15,1.5,1.05,.5);   // table+chairs
+contactShadow(2.18,.15,.75,1.25,.45);   // sofa
+contactShadow(-1.95,1.15,.7,.7,.4);     // armchair
+contactShadow(1.85,-1.35,.85,.85,.45);  // tree
+contactShadow(-1.9,-1.7,1.0,.55,.45);   // fireplace
 /* ---------- procedural textures ---------- */
 function canvasTexture(draw, w = 512, h = 512, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -314,15 +341,15 @@ function paperMaterial(color) {
     side: THREE.DoubleSide,
     uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex},
       uLightDir:{value:new THREE.Vector3(.4,.8,.55).normalize()} },
-    vertexShader: `attribute float shade; varying vec2 vUv; varying vec3 vN; varying float vShade;
-      void main(){ vUv=uv; vShade=shade; vN=normalize(normalMatrix*normal);
+    vertexShader: `attribute float shade; attribute float side; varying vec2 vUv; varying vec3 vN; varying float vShade; varying float vSide;
+      void main(){ vUv=uv; vShade=shade; vSide=side; vN=normalize(normalMatrix*normal);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uColor; uniform sampler2D uNote; uniform vec3 uLightDir;
-      varying vec2 vUv; varying vec3 vN; varying float vShade;
+      varying vec2 vUv; varying vec3 vN; varying float vShade; varying float vSide;
       void main(){
         vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
-        float diff=0.45+0.55*max(dot(n,uLightDir),0.0);
-        vec3 base = gl_FrontFacing ? texture2D(uNote,vUv).rgb : uColor*vShade;
+        float diff=0.82+0.30*max(dot(n,uLightDir),0.0);
+        vec3 base = (vSide>0.5 || !gl_FrontFacing) ? uColor*vShade : texture2D(uNote,vUv).rgb;
         gl_FragColor=vec4(base*diff*1.12,1.0); }`
   });
 }
@@ -332,7 +359,7 @@ function paperMaterial(color) {
    Sheet home: each vertex mapped onto the flat square by its (x,y)
    profile rotated 45°, normalised — unfolding opens to a square sheet. */
 function buildFigure(def) {
-  const positions=[], sheet=[], stages=[], shades=[], uvs=[];
+  const positions=[], sheet=[], stages=[], shades=[], uvs=[], sides=[];
   // bounds for sheet mapping
   let mn=[1e9,1e9], mx=[-1e9,-1e9];
   def.facets.forEach(f=>f.pts.forEach(p=>{
@@ -342,19 +369,22 @@ function buildFigure(def) {
   }));
   const S=def.sheetSize||0.62;
   def.facets.forEach(f=>{
-    for(let k=1;k<f.pts.length-1;k++){
-      [f.pts[0],f.pts[k],f.pts[k+1]].forEach(p=>{
+    const contour=f.pts.map(p=>new THREE.Vector2(p[0],p[1]));
+    const tris=f.pts.length>3?THREE.ShapeUtils.triangulateShape(contour,[]):[[0,1,2]];
+    tris.forEach(t=>{
+      t.map(i=>f.pts[i]).forEach(p=>{
         positions.push(p[0],p[1],p[2]);
         const u=((p[0]+p[1])-mn[0])/((mx[0]-mn[0])||1), v=((p[1]-p[0])-mn[1])/((mx[1]-mn[1])||1);
         sheet.push((u-.5)*S,(v-.5)*S,0);
-        uvs.push(u,v); stages.push(f.stage||0); shades.push(f.shade??1);
+        uvs.push(u,v); stages.push(f.stage||0); shades.push(f.shade??1); sides.push(f.side?1:0);
       });
-    }
+    });
   });
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geo.setAttribute('shade',new THREE.Float32BufferAttribute(shades,1));
+  geo.setAttribute('side',new THREE.Float32BufferAttribute(sides,1));
   geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,paperMaterial(def.color));
   mesh.castShadow=true;
@@ -374,22 +404,22 @@ function prism(profile, depth, shade=1, stage=0) {
   for(let i=0;i<profile.length;i++){
     const a=profile[i], b=profile[(i+1)%profile.length];
     facets.push({ pts:[[a[0],a[1],hz],[b[0],b[1],hz],[b[0],b[1],-hz],[a[0],a[1],-hz]],
-      shade:shade*.8, stage });
+      shade:shade*.8, stage, side:1 });
   }
   return facets;
 }
-const tri=(a,b,c,shade=1,stage=1)=>({pts:[a,b,c],shade,stage});
+const tri=(a,b,c,shade=1,stage=1)=>({pts:[[a[0],a[1],.032],[b[0],b[1],.032],[c[0],c[1],.032]],shade,stage});
 
 
 /* Single-silhouette sitting animals, thin like folded paper (depth ~5cm),
    ears/tail/snout part of the profile so nothing looks detached. */
-const dogDef={ color:0xf8f1e3, sheetSize:.6, facets:[
+const dogDef={ color:0xfffaf0, sheetSize:.6, facets:[
   ...prism([[-.30,.02],[-.18,.05],[-.17,.16],[-.11,.32],[-.03,.42],[.0,.60],[.07,.47],[.13,.52],[.25,.46],[.27,.40],[.17,.37],[.11,.34],[.10,.18],[.14,0],[.05,0],[.03,.13],[-.05,.13],[-.07,0],[-.16,0]],.055,1,0),
   tri([.02,.40],[.10,.34],[.03,.20],.88,2),           // ear fold shading
   tri([-.11,.32],[-.03,.42],[-.02,.18],.93,1),        // shoulder crease
   tri([.13,.46],[.17,.37],[.10,.36],.9,2),            // cheek fold
 ]};
-const foxDef={ color:0xe85d04, sheetSize:.6, facets:[
+const foxDef={ color:0xff7b1c, sheetSize:.6, facets:[
   ...prism([[-.36,0],[-.20,.04],[-.17,.15],[-.09,.32],[-.02,.42],[-.03,.64],[.06,.50],[.11,.64],[.15,.50],[.26,.44],[.27,.39],[.16,.36],[.10,.32],[.09,.16],[.13,0],[.04,0],[.02,.12],[-.05,.12],[-.07,0],[-.17,0]],.055,1,0),
   tri([-.36,0],[-.24,.10],[-.18,.02],1.12,1),         // pale tail tip
   tri([.0,.42],[.09,.34],[.02,.2],.86,2),
@@ -502,7 +532,7 @@ renderer.setAnimationLoop(()=>{
   for(let i=0;i<p.count;i++){ let y=p.getY(i)-.0035; if(y<0)y=2.9; p.setY(i,y); }
   p.needsUpdate=true;
   camera.lookAt(lookTarget);
-  renderer.render(scene,camera);
+  composer.render();
 });
 
 /* ================================================================
@@ -544,6 +574,9 @@ function openInspect(id){
   iMesh.scale.setScalar(1.05);
   iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
+  sheetPlane=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),
+    new THREE.MeshBasicMaterial({map:noteTex,transparent:true,opacity:0}));
+  sheetPlane.position.set(0,-.30,-.01); sheetPlane.scale.setScalar(1.05); iGroup.add(sheetPlane);
   iScene.add(iGroup);
   document.getElementById('inspect-title').textContent=a.title;
   document.getElementById('inspect-body').textContent=a.body;
@@ -573,8 +606,10 @@ addEventListener('pointermove',e=>{
 });
 iCanvas.addEventListener('wheel',e=>{ e.preventDefault();
   zoom=THREE.MathUtils.clamp(zoom*(e.deltaY>0?1.1:.9),.45,2.6); },{passive:false});
+let sheetPlane=null;
 iCanvas.addEventListener('dblclick',()=>{
   unfoldTarget=unfoldTarget?0:1;
+  if(!unfoldTarget) gsap.to(rot,{x:.1,y:0,duration:1.6,ease:'power2.inOut'});
   document.querySelector('.inspect-hint').innerHTML=unfoldTarget
     ? 'drag to rotate · scroll to zoom · <b>double-click to unfold</b>'
     : 'unfolding… double-click again to refold it';
@@ -588,6 +623,8 @@ setInterval(()=>{
   iGroup.rotation.x=rot.x*(1-flat*.88);
   iGroup.rotation.y+=((rot.y)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
   if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
+  if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
+  if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
   iRenderer.render(iScene,iCamera);
