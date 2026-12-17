@@ -35,7 +35,7 @@ body { font-family:Georgia,serif; background:#1c0f08; color:#fdf6e3; overflow-x:
   background:radial-gradient(ellipse at center, transparent 55%, rgba(10,4,2,.55) 100%); }
 #scroll-space { height:600vh; position:relative; z-index:0; }
 #hint { position:absolute; bottom:26px; left:50%; transform:translateX(-50%); z-index:5;
-  background:rgba(28,15,8,.72); padding:.55rem 1.2rem; border-radius:999px; letter-spacing:.06em; }
+  background:rgba(28,15,8,.82); color:#ffe9c4; padding:.55rem 1.2rem; border-radius:999px; letter-spacing:.06em; }
 
 /* inspect card */
 #card { position:absolute; right:22px; bottom:22px; z-index:6; width:min(330px,86vw);

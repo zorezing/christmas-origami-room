@@ -19,7 +19,7 @@ for (let i = 0; i < 90; i++) {
 const cover = document.getElementById('cover');
 document.body.style.overflow = 'hidden';
 cover.addEventListener('click', () => {
-  cover.classList.add('torn'); document.body.style.overflow = '';
+  cover.classList.add('torn'); document.body.style.overflow = ''; document.getElementById('loader').classList.add('done');
   setTimeout(() => cover.classList.add('gone'), 1500);
 }, { once: true });
 
@@ -143,7 +143,7 @@ mouth.position.set(0, .56, .21); fire.add(mouth);
 const flames = [];
 for (let i = 0; i < 8; i++) {
   const f = new THREE.Mesh(new THREE.ConeGeometry(.08+Math.random()*.07, .48+Math.random()*.4, 7),
-    new THREE.MeshBasicMaterial({ color: i%2 ? 0xf4842c : 0xffd75e, transparent:true, opacity:.94 }));
+    new THREE.MeshBasicMaterial({ color: i%2 ? 0xe85d04 : 0xf48c06, transparent:true, opacity:.94 }));
   f.position.set(-.28+i*.08, .44, .29); fire.add(f); flames.push(f);
 }
 [-.48,.48].forEach((x,i) => {  // stockings with white cuffs
@@ -200,7 +200,7 @@ scene.add(winG);
 const snowGeo = new THREE.BufferGeometry();
 const snowPos = new Float32Array(500*3);
 for (let i=0;i<500;i++){ snowPos[i*3]=1.25+Math.random()*1.4; snowPos[i*3+1]=Math.random()*2.9;
-  snowPos[i*3+2]=-ROOM.d/2-.3-Math.random()*.7; }
+  snowPos[i*3+2]=-ROOM.d/2+.06; }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
 scene.add(new THREE.Points(snowGeo,
   new THREE.PointsMaterial({ color:0xffffff, size:.02, transparent:true, opacity:.9 })));
@@ -278,7 +278,7 @@ place(CDN(38784), -1.15, 0, 0.42, Math.PI);            // chairs: front two
 place(CDN(38785),  0.05, 0, 0.42, Math.PI);
 place(CDN(38784), -1.15, 0, -0.72, 0);                 // back two
 place(CDN(38785),  0.05, 0, -0.72, 0);
-place(CDN(38778),  2.18, 0, 0.15, -Math.PI/2);         // sofa right wall, facing fireplace/table
+place(CDN(38778),  2.18, 0, 0.15, -Math.PI/2).then(o=>o&&o.traverse(m=>{if(m.isMesh&&m.material.color)m.material.color.multiplyScalar(.72);})); // sofa
 place(CDN(38793),  2.35, 0, 1.35);                     // side table by sofa
 place(CDN(38799),  2.35, 0.6, 1.35);                   // lamp on side table
 place(CDN(38800), -0.05, 0, -1.78);                    // sideboard back-centre
@@ -314,15 +314,15 @@ function paperMaterial(color) {
     side: THREE.DoubleSide,
     uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex},
       uLightDir:{value:new THREE.Vector3(.4,.8,.55).normalize()} },
-    vertexShader: `varying vec2 vUv; varying vec3 vN;
-      void main(){ vUv=uv; vN=normalize(normalMatrix*normal);
+    vertexShader: `attribute float shade; varying vec2 vUv; varying vec3 vN; varying float vShade;
+      void main(){ vUv=uv; vShade=shade; vN=normalize(normalMatrix*normal);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uColor; uniform sampler2D uNote; uniform vec3 uLightDir;
-      varying vec2 vUv; varying vec3 vN;
+      varying vec2 vUv; varying vec3 vN; varying float vShade;
       void main(){
         vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
         float diff=0.45+0.55*max(dot(n,uLightDir),0.0);
-        vec3 base = gl_FrontFacing ? uColor : texture2D(uNote,vUv).rgb;
+        vec3 base = gl_FrontFacing ? texture2D(uNote,vUv).rgb : uColor*vShade;
         gl_FragColor=vec4(base*diff*1.12,1.0); }`
   });
 }
@@ -340,12 +340,12 @@ function buildFigure(def) {
     mn[0]=Math.min(mn[0],u); mx[0]=Math.max(mx[0],u);
     mn[1]=Math.min(mn[1],v); mx[1]=Math.max(mx[1],v);
   }));
-  const span=Math.max(mx[0]-mn[0],mx[1]-mn[1])||1, S=def.sheetSize||0.62;
+  const S=def.sheetSize||0.62;
   def.facets.forEach(f=>{
     for(let k=1;k<f.pts.length-1;k++){
       [f.pts[0],f.pts[k],f.pts[k+1]].forEach(p=>{
         positions.push(p[0],p[1],p[2]);
-        const u=((p[0]+p[1])-mn[0])/span, v=((p[1]-p[0])-mn[1])/span;
+        const u=((p[0]+p[1])-mn[0])/((mx[0]-mn[0])||1), v=((p[1]-p[0])-mn[1])/((mx[1]-mn[1])||1);
         sheet.push((u-.5)*S,(v-.5)*S,0);
         uvs.push(u,v); stages.push(f.stage||0); shades.push(f.shade??1);
       });
@@ -354,6 +354,7 @@ function buildFigure(def) {
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geo.setAttribute('shade',new THREE.Float32BufferAttribute(shades,1));
   geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,paperMaterial(def.color));
   mesh.castShadow=true;
@@ -379,50 +380,38 @@ function prism(profile, depth, shade=1, stage=0) {
 }
 const tri=(a,b,c,shade=1,stage=1)=>({pts:[a,b,c],shade,stage});
 
-/* --- white sitting DOG (reference hero) --- */
-const dogDef={ color:0xf6efe2, sheetSize:.66, facets:[
-  ...prism([[-.16,0],[-.17,.14],[-.10,.30],[.02,.38],[.10,.40],[.13,.30],[.10,.16],[.13,0],[.05,0],[.03,.12],[-.04,.12],[-.06,0]],.15,1,0),
-  // head + snout
-  ...prism([[.02,.38],[.05,.52],[.13,.56],[.24,.50],[.26,.44],[.16,.40],[.10,.40]],.13,.98,2),
-  tri([.05,.52],[.02,.66],[.12,.55],.9,3),            // ear up
-  tri([.05,.52],[.02,.66],[.12,.55],.85,3),
-  tri([-.16,.06],[-.30,.02],[-.17,.16],.94,1),        // tail
-  tri([.10,.16],[.16,0],[.13,0],.9,1),                // front leg fold
+
+/* Single-silhouette sitting animals, thin like folded paper (depth ~5cm),
+   ears/tail/snout part of the profile so nothing looks detached. */
+const dogDef={ color:0xf8f1e3, sheetSize:.6, facets:[
+  ...prism([[-.30,.02],[-.18,.05],[-.17,.16],[-.11,.32],[-.03,.42],[.0,.60],[.07,.47],[.13,.52],[.25,.46],[.27,.40],[.17,.37],[.11,.34],[.10,.18],[.14,0],[.05,0],[.03,.13],[-.05,.13],[-.07,0],[-.16,0]],.055,1,0),
+  tri([.02,.40],[.10,.34],[.03,.20],.88,2),           // ear fold shading
+  tri([-.11,.32],[-.03,.42],[-.02,.18],.93,1),        // shoulder crease
+  tri([.13,.46],[.17,.37],[.10,.36],.9,2),            // cheek fold
 ]};
-/* --- orange FOX sitting --- */
-const foxDef={ color:0xe8730c, sheetSize:.62, facets:[
-  ...prism([[-.15,0],[-.16,.16],[-.07,.32],[.04,.38],[.11,.30],[.09,.14],[.12,0],[.04,0],[.02,.12],[-.05,.12],[-.07,0]],.14,1,0),
-  ...prism([[.0,.38],[.03,.50],[.10,.54],[.22,.47],[.23,.42],[.13,.38],[.08,.38]],.12,.97,2),
-  tri([.03,.50],[.0,.68],[.10,.53],.92,3),            // pointy ears
-  tri([.08,.52],[.10,.68],[.14,.52],.88,3),
-  tri([-.15,.05],[-.34,.0],[-.30,.14],.95,1),         // big tail
-  tri([-.30,.14],[-.34,0],[-.22,.02],1.05,1),         // tail tip lighter
+const foxDef={ color:0xe85d04, sheetSize:.6, facets:[
+  ...prism([[-.36,0],[-.20,.04],[-.17,.15],[-.09,.32],[-.02,.42],[-.03,.64],[.06,.50],[.11,.64],[.15,.50],[.26,.44],[.27,.39],[.16,.36],[.10,.32],[.09,.16],[.13,0],[.04,0],[.02,.12],[-.05,.12],[-.07,0],[-.17,0]],.055,1,0),
+  tri([-.36,0],[-.24,.10],[-.18,.02],1.12,1),         // pale tail tip
+  tri([.0,.42],[.09,.34],[.02,.2],.86,2),
+  tri([.14,.46],[.17,.36],[.09,.35],.9,2),
 ]};
-/* --- crane --- */
-const craneDef={ color:0xfdf6e3, sheetSize:.6, facets:[
+const craneDef={ color:0xfdf6e3, sheetSize:.58, facets:[
   tri([-.2,.06],[.18,.06],[0,.2],1,0),
-  tri([-.2,.06],[0,.2],[-.05,.02],.9,0),
-  tri([.18,.06],[.05,.02],[0,.2],.94,0),
-  tri([0,.2],[-.34,.34],[-.05,.1],1,2),               // wings up
-  tri([0,.2],[.34,.34],[.05,.1],.96,2),
-  tri([.16,.08],[.34,.3],[.24,.12],.98,3),            // neck
-  tri([.34,.3],[.42,.26],[.3,.24],.9,3),              // head/beak
-  tri([-.18,.08],[-.36,.22],[-.24,.1],.94,3),         // tail
+  tri([-.2,.06],[0,.2],[-.05,.02],.88,0),
+  tri([.18,.06],[.05,.02],[0,.2],.93,0),
+  tri([0,.2],[-.36,.36],[-.05,.1],1,2),
+  tri([0,.2],[.36,.36],[.05,.1],.95,2),
+  tri([.16,.08],[.34,.32],[.24,.12],.98,3),
+  tri([.34,.32],[.44,.27],[.3,.25],.9,3),
+  tri([-.18,.08],[-.38,.24],[-.24,.1],.92,3),
 ]};
-/* --- little duck --- */
 const duckDef={ color:0xf2c230, sheetSize:.5, facets:[
-  ...prism([[-.14,.02],[-.1,.1],[.06,.12],[.12,.05],[.08,.0],[-.08,0]],.09,1,0),
-  ...prism([[.06,.1],[.09,.2],[.16,.2],[.2,.15],[.12,.11]],.08,.98,2),
-  tri([.16,.17],[.26,.14],[.16,.12],1.1,3),           // beak
-  tri([-.12,.08],[-.22,.16],[-.1,.12],.92,1),         // tail up
+  ...prism([[-.24,.14],[-.15,.06],[-.12,.12],[.02,.14],[.06,.24],[.14,.26],[.24,.20],[.25,.16],[.15,.14],[.12,.05],[.08,0],[-.09,0],[-.14,.03]],.05,1,0),
+  tri([.02,.14],[.10,.05],[.0,.04],.9,1),
 ]};
-/* --- frog --- */
-const frogDef={ color:0x4a9e4d, sheetSize:.52, facets:[
-  ...prism([[-.15,0],[-.13,.09],[0,.14],[.13,.09],[.15,0],[.06,0],[.04,.05],[-.04,.05],[-.06,0]],.13,1,0),
-  tri([-.07,.12],[-.05,.2],[-.01,.13],1.05,2),
-  tri([.01,.13],[.05,.2],[.07,.12],1.05,2),
-  tri([-.15,.02],[-.26,0],[-.16,.08],.9,1),
-  tri([.15,.02],[.26,0],[.16,.08],.9,1),
+const frogDef={ color:0x3f9142, sheetSize:.52, facets:[
+  ...prism([[-.26,0],[-.16,.03],[-.14,.10],[-.08,.13],[-.06,.21],[-.01,.14],[.03,.21],[.07,.13],[.14,.10],[.16,.03],[.26,0],[.08,0],[.05,.05],[-.05,.05],[-.08,0]],.06,1,0),
+  tri([-.1,.1],[0,.05],[.1,.1],.9,1),
 ]};
 
 const DESK_Y=0.775;
@@ -552,8 +541,8 @@ function openInspect(id){
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
   iMesh=buildFigure(a.def);
-  iMesh.scale.setScalar(1.55);
-  iMesh.position.y=-.42;
+  iMesh.scale.setScalar(1.05);
+  iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
   iScene.add(iGroup);
   document.getElementById('inspect-title').textContent=a.title;
@@ -561,7 +550,7 @@ function openInspect(id){
   document.querySelector('.inspect-hint').innerHTML=
     'drag to rotate · scroll to zoom · <b>double-click to unfold</b>';
   inspectEl.hidden=false; document.body.style.overflow='hidden';
-  gsap.to(iGroup.position,{y:.08,duration:1.05,ease:'power3.out'});
+  gsap.to(iGroup.position,{y:.16,duration:1.05,ease:'power3.out'});
   gsap.fromTo(iGroup.rotation,{y:-2.0},{y:0,duration:1.05,ease:'power3.out'});
   resizeInspect();
 }
@@ -597,7 +586,7 @@ setInterval(()=>{
   setFold(iMesh,unfoldT);
   const flat=1-unfoldT;
   iGroup.rotation.x=rot.x*(1-flat*.88);
-  iGroup.rotation.y+=((rot.y+flat*Math.PI)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
+  iGroup.rotation.y+=((rot.y)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
   if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
