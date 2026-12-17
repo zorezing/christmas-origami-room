@@ -258,7 +258,7 @@ for (let i=0;i<500;i++){ snowPos[i*3]=-.7+Math.random()*1.4; snowPos[i*3+1]=-.9+
   snowPos[i*3+2]=.02; }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
 winG.add(new THREE.Points(snowGeo,
-  new THREE.PointsMaterial({ color:0xffffff, size:.014, transparent:true, opacity:.85, depthWrite:false })));
+  new THREE.PointsMaterial({ color:0xffffff, size:.010, transparent:true, opacity:.55, depthWrite:false })));
 
 /* christmas tree right-back, by the window */
 const tree = new THREE.Group(); tree.position.set(1.62, 0, -1.32);
@@ -579,7 +579,11 @@ const DOG_HINGES={ Paper_Ear_L:{unfold:1.5,win:[1,.88]}, Paper_Ear_R:{unfold:1.5
 function dogFromGLB(){
   const g=blenderDog.clone(true); g.userData.panels=[]; g.userData.isPanels=true;
   g.traverse(o=>{ if(o.isMesh){ o.castShadow=true;
-      o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone(); }
+      const fix=m=>{ const c=m.clone();
+        if(m.name==='Paper_Inner_Note'){ c.map=null; c.color=new THREE.Color(0xf3e5c8); }
+        if(m.name==='Paper_Outer'){ c.map=null; c.color=new THREE.Color(0xfffaf0); }
+        c.roughness=.85; return c; };
+      o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material); }
     const h=DOG_HINGES[o.name];
     if(h) g.userData.panels.push({hinge:o,unfold:h.unfold,win:h.win,baseZ:o.rotation.z}); });
   return g;
@@ -682,6 +686,9 @@ const iCanvas=document.getElementById('inspect3d');
 const iRenderer=new THREE.WebGLRenderer({ canvas:iCanvas, antialias:true, alpha:true });
 iRenderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const iScene=new THREE.Scene();
+iScene.add(new THREE.AmbientLight(0xfff2e0,1.6));
+const iKey=new THREE.DirectionalLight(0xffd9a8,2.2); iKey.position.set(1.2,1.6,2); iScene.add(iKey);
+const iFill=new THREE.DirectionalLight(0xcfe0ff,.7); iFill.position.set(-1.5,.5,1.5); iScene.add(iFill);
 const iCamera=new THREE.PerspectiveCamera(38,1,.01,20);
 let iGroup=null, iMesh=null, unfoldT=0, unfoldTarget=0;
 let rot={x:.12,y:-.45}, zoom=1, dragging=false, lastPX=0, lastPY=0;
@@ -709,7 +716,7 @@ function openInspect(id){
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
   iMesh=(a.id==='dog'&&blenderDog)?dogFromGLB():(a.def.panels?buildPanelFigure(a.def):buildFigure(a.def));
-  iMesh.scale.setScalar(.78);
+  iMesh.scale.setScalar(.66);
   iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
   sheetPlane=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),
