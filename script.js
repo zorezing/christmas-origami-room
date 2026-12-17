@@ -546,7 +546,7 @@ function setPanelFold(group, t) {  // t:1 folded, 0 unfolded; panels open in seq
   group.userData.panels.forEach(p => {
     const [a,b] = p.win;
     const local = a===b ? 1 : THREE.MathUtils.clamp((t-b)/(a-b), 0, 1);
-    p.hinge.rotation.z = p.unfold * (1 - ease(local));
+    p.hinge.rotation.z = (p.baseZ||0) + p.unfold * (1 - ease(local));
   });
 }
 
@@ -569,6 +569,30 @@ ANIMALS.forEach(a=>{
   m.position.set(a.x,DESK_Y,a.z); m.rotation.y=a.ry; m.scale.setScalar(a.s);
   m.userData.animal=a.id; a.obj=m; scene.add(m); animalMeshes.push(m);
 });
+
+/* Blender-authored origami dog (GLB, hinge-panel rig from Blender):
+   nodes Paper_Head/Ear_L/Ear_R/Tail/FrontLeg rotate on crease pivots. */
+let blenderDog=null;
+const DOG_HINGES={ Paper_Ear_L:{unfold:1.5,win:[1,.88]}, Paper_Ear_R:{unfold:1.5,win:[1,.88]},
+  Paper_Head:{unfold:-1.35,win:[.86,.60]}, Paper_Tail:{unfold:1.25,win:[.58,.34]},
+  Paper_FrontLeg:{unfold:-1.0,win:[.32,.10]} };
+function dogFromGLB(){
+  const g=blenderDog.clone(true); g.userData.panels=[]; g.userData.isPanels=true;
+  g.traverse(o=>{ if(o.isMesh){ o.castShadow=true;
+      o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone(); }
+    const h=DOG_HINGES[o.name];
+    if(h) g.userData.panels.push({hinge:o,unfold:h.unfold,win:h.win,baseZ:o.rotation.z}); });
+  return g;
+}
+new GLTFLoader().load('models/origami-dog.glb', gltf=>{
+  blenderDog=gltf.scene;
+  const a=ANIMALS.find(x=>x.id==='dog');
+  if(a&&a.obj){ const g=dogFromGLB();
+    g.position.copy(a.obj.position); g.rotation.y=a.ry; g.scale.setScalar(a.s);
+    g.userData.animal='dog'; scene.remove(a.obj);
+    animalMeshes[animalMeshes.indexOf(a.obj)]=g; a.obj=g; scene.add(g); }
+}, undefined, ()=>{ /* GLB missing: coded panels remain as fallback */ });
+
 /* cocoa mug + candle */
 const mug=new THREE.Group(); mug.position.set(-0.62,DESK_Y,0.14);
 const cup=new THREE.Mesh(new THREE.CylinderGeometry(.045,.04,.09,20),
@@ -684,7 +708,7 @@ function openInspect(id){
   unfoldT=1; unfoldTarget=1; rot={x:.12,y:-.45}; zoom=1;
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
-  iMesh=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
+  iMesh=(a.id==='dog'&&blenderDog)?dogFromGLB():(a.def.panels?buildPanelFigure(a.def):buildFigure(a.def));
   iMesh.scale.setScalar(.78);
   iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
@@ -746,7 +770,7 @@ setInterval(()=>{
   if(unfoldTarget===1&&!dragging) rot.y=THREE.MathUtils.clamp(-.45+Math.sin(performance.now()*.00045)*.18,-.68,-.22); // sway around profile, never edge-on
   if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.42)/.38,0,1);
   if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.45)/.35,0,1);
-  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.45)/.35,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.10*o;});
+  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.45)/.35,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isMesh&&m.material&&!m.material.uniforms){(Array.isArray(m.material)?m.material:[m.material]).forEach(mm=>{mm.transparent=true;mm.opacity=o;mm.depthWrite=o>.5;});} if(m.isLineSegments)m.material.opacity=.10*o;});
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
