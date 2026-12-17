@@ -488,15 +488,15 @@ function setPanelFold(group, t) {  // t:1 folded, 0 unfolded; panels open in seq
 
 const DESK_Y=0.775;
 const ANIMALS=[
-  { id:'dog', def:dogDef, x:0.18, z:-0.28, ry:-.55, s:.62,
+  { id:'dog', def:dogDef, x:0.18, z:-0.28, ry:-.25, s:.62,
     title:'🐶 Origami Dog', body:'A white sitting dog, folded from one square — ears up, tail curled, waiting by the firelight.', meta:'Folded paper · double-click to unfold' },
-  { id:'fox', def:foxDef, x:-0.42, z:-0.42, ry:.35, s:.58,
+  { id:'fox', def:foxDef, x:-0.42, z:-0.42, ry:.25, s:.58,
     title:'🦊 Origami Fox', body:'Orange paper, pointy ears, big tail. The clever one of the table.', meta:'Folded paper · double-click to unfold' },
   { id:'crane', def:craneDef, x:-0.85, z:-0.05, ry:.7, s:.55,
     title:'🕊️ Origami Crane', body:'The classic. Legend says 1,000 cranes grant a wish — this one wishes you a warm Christmas.', meta:'Folded paper · double-click to unfold' },
   { id:'duck', def:duckDef, x:-0.18, z:0.08, ry:-.3, s:.5,
     title:'🦆 Origami Duck', body:'A small yellow duck who wandered in from the snow.', meta:'Folded paper · double-click to unfold' },
-  { id:'frog', def:frogDef, x:0.55, z:0.02, ry:-.9, s:.52,
+  { id:'frog', def:frogDef, x:0.55, z:0.02, ry:-.35, s:.52,
     title:'🐸 Origami Frog', body:'Press its back and it jumps — every beginner folds this second.', meta:'Folded paper · double-click to unfold' },
 ];
 const animalMeshes=[];
@@ -534,8 +534,9 @@ canvas.addEventListener('pointerup',e=>{
   if(performance.now()-downAt>350) return;
   mouse.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
   ray.setFromCamera(mouse,camera);
-  const hit=ray.intersectObjects(animalMeshes,false)[0];
-  if(hit) openInspect(hit.object.userData.animal);
+  const hit=ray.intersectObjects(animalMeshes,true)[0];
+  if(hit){ let o=hit.object; while(o&&!o.userData.animal) o=o.parent;
+    if(o) openInspect(o.userData.animal); }
 });
 
 /* ---------- camera path: front -> dolly -> pan over desk -> back ---------- */
@@ -654,7 +655,9 @@ iCanvas.addEventListener('dblclick',()=>{
   if(!unfoldTarget) gsap.to(rot,{x:.1,y:0,duration:1.6,ease:'power2.inOut'});
   document.querySelector('.inspect-hint').innerHTML=unfoldTarget
     ? 'drag to rotate · scroll to zoom · <b>double-click to unfold</b>'
-    : 'unfolding… double-click again to refold it';
+    : 'unfolding…';
+  if(!unfoldTarget) setTimeout(()=>{ if(!unfoldTarget)
+    document.querySelector('.inspect-hint').innerHTML='double-click again to refold it'; },3200);
 });
 setInterval(()=>{
   if(inspectEl.hidden||!iGroup) return;
@@ -667,7 +670,7 @@ setInterval(()=>{
   if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
   if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
   if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);
-  if(iMesh&&iMesh.userData.isPanels) iMesh.traverse(m=>{if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);});
+  if(iMesh&&iMesh.userData.isPanels) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.18*o;});
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
