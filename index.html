@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Christmas Origami Room</title>
+<!-- GSAP + ScrollTrigger: scroll-linked zoom/pan (free CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ============ 1. TEAR-OPEN COVER ============ -->
+<div id="cover" title="Click to open">
+  <div class="tear-half tear-left">
+    <div class="cover-text"><h1>Happy<br>Christmas</h1><p>click to tear open</p></div>
+  </div>
+  <div class="tear-half tear-right">
+    <div class="cover-text"><h1>Happy<br>Christmas</h1><p>click to tear open</p></div>
+  </div>
+  <div class="snow" id="snow"></div>
+</div>
+
+<!-- ============ 2. THE ROOM (scroll zooms into the table) ============ -->
+<main id="scene-wrap">
+  <section id="scene">
+    <svg id="room" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-label="Warm Christmas room with origami animals on a table">
+      <defs>
+        <radialGradient id="lampGlow" cx="50%" cy="40%" r="65%">
+          <stop offset="0%" stop-color="#ffe9c4"/><stop offset="55%" stop-color="#f7c98b"/><stop offset="100%" stop-color="#8a4b2a"/>
+        </radialGradient>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6e3b26"/><stop offset="100%" stop-color="#4a2617"/>
+        </linearGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7c4a2d"/><stop offset="100%" stop-color="#54301c"/>
+        </linearGradient>
+      </defs>
+
+      <rect width="1200" height="700" fill="url(#wall)"/>
+      <rect y="500" width="1200" height="200" fill="url(#floor)"/>
+      <ellipse cx="600" cy="330" rx="620" ry="360" fill="url(#lampGlow)" opacity="0.55"/>
+
+      <!-- window with snow -->
+      <g>
+        <rect x="90" y="90" width="230" height="300" rx="10" fill="#16263f"/>
+        <circle cx="150" cy="160" r="26" fill="#f4ecd8"/>
+        <g fill="#ffffff" opacity="0.9">
+          <circle cx="130" cy="240" r="4"/><circle cx="200" cy="200" r="3"/><circle cx="260" cy="270" r="4"/>
+          <circle cx="170" cy="320" r="3"/><circle cx="285" cy="150" r="3"/><circle cx="230" cy="350" r="4"/>
+        </g>
+        <rect x="90" y="90" width="230" height="300" rx="10" fill="none" stroke="#3d2415" stroke-width="14"/>
+        <line x1="205" y1="90" x2="205" y2="390" stroke="#3d2415" stroke-width="10"/>
+        <line x1="90" y1="240" x2="320" y2="240" stroke="#3d2415" stroke-width="10"/>
+      </g>
+
+      <!-- christmas tree -->
+      <g>
+        <polygon points="1010,120 930,330 1090,330" fill="#1f5c3a"/>
+        <polygon points="1010,210 905,450 1115,450" fill="#256b44"/>
+        <polygon points="1010,310 880,540 1140,540" fill="#2c7a4e"/>
+        <rect x="990" y="540" width="40" height="46" fill="#5a3a22"/>
+        <polygon points="1010,78 1022,108 1054,108 1028,128 1038,160 1010,140 982,160 992,128 966,108 998,108" fill="#ffd75e"/>
+        <g>
+          <circle cx="985" cy="270" r="10" fill="#e63946"/><circle cx="1045" cy="320" r="10" fill="#ffd75e"/>
+          <circle cx="960" cy="400" r="11" fill="#f4a261"/><circle cx="1065" cy="440" r="11" fill="#e63946"/>
+          <circle cx="1005" cy="480" r="11" fill="#ffd75e"/><circle cx="925" cy="500" r="10" fill="#e63946"/>
+          <circle cx="1095" cy="515" r="10" fill="#f4a261"/>
+        </g>
+        <rect x="905" y="560" width="58" height="44" fill="#c1272d"/><rect x="928" y="560" width="10" height="44" fill="#ffd75e"/>
+        <rect x="1045" y="568" width="50" height="38" fill="#256b44"/><rect x="1065" y="568" width="9" height="38" fill="#ffd75e"/>
+      </g>
+
+      <!-- fireplace -->
+      <g>
+        <rect x="380" y="300" width="170" height="210" fill="#7a3b2e"/>
+        <rect x="365" y="282" width="200" height="22" fill="#5a3a22"/>
+        <rect x="415" y="370" width="100" height="140" rx="46" fill="#2b160c"/>
+        <path d="M465 500 Q430 440 452 400 Q462 432 478 408 Q500 448 482 500 Z" fill="#f4842c"/>
+        <path d="M465 500 Q448 462 464 432 Q480 462 472 500 Z" fill="#ffd75e"/>
+        <rect x="405" y="304" width="16" height="44" rx="8" fill="#c1272d"/>
+        <rect x="505" y="304" width="16" height="44" rx="8" fill="#256b44"/>
+      </g>
+
+      <!-- string lights -->
+      <path d="M0 60 Q300 130 600 60 T1200 60" fill="none" stroke="#2b160c" stroke-width="3"/>
+      <g id="bulbs"></g>
+
+      <!-- armchair -->
+      <g>
+        <rect x="150" y="440" width="170" height="120" rx="26" fill="#8c3b34"/>
+        <rect x="132" y="490" width="46" height="95" rx="20" fill="#7a322c"/>
+        <rect x="292" y="490" width="46" height="95" rx="20" fill="#7a322c"/>
+        <rect x="168" y="520" width="134" height="52" rx="16" fill="#a34a41"/>
+        <rect x="205" y="478" width="60" height="60" rx="12" fill="#f2d5a0" transform="rotate(-8 235 508)"/>
+      </g>
+
+      <!-- rug -->
+      <ellipse cx="600" cy="640" rx="330" ry="46" fill="#7a2e35"/>
+      <ellipse cx="600" cy="640" rx="260" ry="34" fill="#93404a"/>
+
+      <!-- ===== TABLE + ORIGAMI ANIMALS (the zoom target) ===== -->
+      <g id="table-group">
+        <rect x="430" y="520" width="340" height="26" rx="8" fill="#6b4126"/>
+        <rect x="455" y="546" width="22" height="86" fill="#54301c"/>
+        <rect x="723" y="546" width="22" height="86" fill="#54301c"/>
+        <rect x="560" y="492" width="80" height="30" rx="6" fill="#c1272d"/><!-- table runner -->
+
+        <!-- origami crane -->
+        <g class="animal" data-animal="crane" transform="translate(505,470)">
+          <polygon points="0,30 42,6 30,34" fill="#fdf6e3"/><polygon points="42,6 78,-16 52,26" fill="#f2e3c2"/>
+          <polygon points="30,34 66,34 46,48" fill="#e8d5ae"/><polygon points="66,34 92,12 78,40" fill="#fdf6e3"/>
+          <polygon points="92,12 104,4 96,20" fill="#e63946"/>
+        </g>
+        <!-- origami fox -->
+        <g class="animal" data-animal="fox" transform="translate(585,462)">
+          <polygon points="6,44 34,10 62,44" fill="#f4842c"/><polygon points="34,10 22,-14 40,2" fill="#f4842c"/>
+          <polygon points="34,10 48,-12 44,4" fill="#d96f1e"/><polygon points="20,44 34,28 48,44" fill="#fdf6e3"/>
+          <circle cx="34" cy="40" r="3.5" fill="#2b160c"/>
+        </g>
+        <!-- origami rabbit -->
+        <g class="animal" data-animal="rabbit" transform="translate(655,458)">
+          <polygon points="10,52 34,22 58,52" fill="#f6e7f4"/><polygon points="24,26 16,-22 34,14" fill="#f6e7f4"/>
+          <polygon points="40,22 44,-24 52,16" fill="#eccfe8"/><polygon points="24,26 20,-8 30,12" fill="#f2a7c3"/>
+          <circle cx="34" cy="40" r="3" fill="#2b160c"/>
+        </g>
+        <!-- origami deer (on the floor by the tree) -->
+        <g class="animal" data-animal="deer" transform="translate(800,520)">
+          <polygon points="0,40 58,26 66,58 12,66" fill="#c98a5a"/><polygon points="52,30 78,2 88,12 66,40" fill="#c98a5a"/>
+          <polygon points="78,2 70,-24 82,-6" fill="#8a5a36"/><polygon points="84,4 92,-20 94,0" fill="#8a5a36"/>
+          <rect x="14" y="64" width="8" height="34" fill="#a8703f"/><rect x="52" y="62" width="8" height="34" fill="#a8703f"/>
+          <circle cx="82" cy="14" r="3" fill="#2b160c"/>
+        </g>
+        <!-- origami penguin (by the fireplace) -->
+        <g class="animal" data-animal="penguin" transform="translate(352,520)">
+          <polygon points="26,0 52,70 0,70" fill="#33415c"/><polygon points="26,22 42,70 10,70" fill="#fdf6e3"/>
+          <polygon points="20,14 32,14 26,24" fill="#f4842c"/><circle cx="19" cy="12" r="3" fill="#fff"/><circle cx="33" cy="12" r="3" fill="#fff"/>
+        </g>
+
+        <!-- mug of cocoa + candle on table -->
+        <g transform="translate(452,486)"><rect width="30" height="34" rx="5" fill="#c1272d"/><path d="M30 8 q16 8 0 18" fill="none" stroke="#c1272d" stroke-width="6"/><ellipse cx="15" cy="3" rx="14" ry="4" fill="#6b3a1f"/></g>
+        <g transform="translate(726,478)"><rect width="14" height="42" fill="#fdf6e3"/><path d="M7 -14 Q0 -2 7 4 Q14 -2 7 -14" fill="#ffd75e"/></g>
+      </g>
+    </svg>
+
+    <div id="hint">scroll to come closer ↓</div>
+
+    <!-- inspect card, filled by script.js -->
+    <aside id="card" hidden>
+      <button id="card-close" aria-label="Close">×</button>
+      <h2 id="card-title"></h2>
+      <p id="card-body"></p>
+      <p id="card-meta"></p>
+    </aside>
+  </section>
+
+  <!-- scroll length that drives the zoom -->
+  <div id="scroll-space"></div>
+
+  <!-- ============ 3. FUTURE SECTIONS (placeholders) ============ -->
+  <section class="chapter" id="music">
+    <h2>🎵 Music Directory</h2>
+    <p>Coming soon — carols and cozy tracks will live here.</p>
+  </section>
+  <section class="chapter" id="clay">
+    <h2>🏺 Clay Modeling</h2>
+    <p>Coming soon — clay creations gallery will live here.</p>
+  </section>
+  <footer>Made with paper, pixels and cocoa · Merry Christmas 🎄</footer>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
