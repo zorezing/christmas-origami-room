@@ -448,17 +448,18 @@ const frogDef={ color:0x3f9142, sheetSize:.52, facets:[
 /* Hinge-panel origami: rigid paper panels, each rotating around its crease
    pivot sequentially when unfolding (no vertex morphing/melting). */
 function makePanels(earH, tailL, snout) {
+  const hy=.38; // neck height; all profiles in absolute figure coords
   return [
     { name:'body', pivot:[0,0], unfold:0, delay:0,
-      profile:[[-.18,.02],[-.16,.16],[-.09,.32],[-.02,.40],[.08,.40],[.11,.34],[.10,.16],[.14,0],[.05,0],[.03,.13],[-.05,.13],[-.07,0],[-.16,0]] },
+      profile:[[-.18,.02],[-.16,.16],[-.09,.32],[-.02,hy],[.08,hy],[.11,.34],[.10,.16],[.14,0],[.05,0],[.03,.13],[-.05,.13],[-.07,0],[-.16,0]] },
     { name:'tail', pivot:[-.17,.06], unfold:1.9, delay:.55,
-      profile:[[0,.02],[-tailL,.10],[-tailL+.03,-.02],[0,-.04]] },
-    { name:'head', pivot:[.03,.38], unfold:-1.85, delay:.3,
-      profile:[[-.05,0],[-.03,earH],[.03,.10],[.09,earH-.02],[.12,.09],[.12+snout,.04],[.12+snout,-.02],[.05,-.03],[.07,-.06],[-.02,-.04]] },
-    { name:'ear', pivot:[.05,.46], unfold:2.4, delay:.7,
-      profile:[[0,0],[.07,.02],[.02,-.13]] },
+      profile:[[-.17,.08],[-.17-tailL,.16],[-.17-tailL+.03,.02],[-.17,.02]] },
+    { name:'head', pivot:[.03,hy], unfold:-1.85, delay:.3,
+      profile:[[-.02,hy],[0,hy+earH],[.06,hy+.10],[.12,hy+earH-.02],[.15,hy+.09],[.15+snout,hy+.04],[.15+snout,hy-.02],[.08,hy-.03],[.10,hy-.06],[.01,hy-.04]] },
+    { name:'ear', pivot:[.06,hy+.08], unfold:2.4, delay:.7,
+      profile:[[.03,hy+.08],[.10,hy+.10],[.05,hy-.05]] },
     { name:'leg', pivot:[.09,.14], unfold:-1.5, delay:.8,
-      profile:[[0,0],[.05,-.02],[.05,-.14],[0,-.14]] },
+      profile:[[.09,.14],[.14,.12],[.14,0],[.09,0]] },
   ];
 }
 dogDef.panels = makePanels(.22,.16,.13);
