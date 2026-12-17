@@ -1,22 +1,32 @@
 # christmas-origami-room
 
-A warm Christmas website: tear-open greeting, cozy room, scroll to inspect origami animals. Music directory and clay modeling sections coming later.
+A warm 3D Christmas website: tear-open greeting, then a real 3D room
+(Three.js). Scrolling dollies the camera into the room and pans it across
+the desk, inspecting each origami animal. Music directory and clay
+modeling sections coming later.
+
+Live: https://zorezing.github.io/christmas-origami-room/
 
 ## Run it
-Open `index.html` in a browser, or in VS Code use the Live Server extension.
+Open `index.html` via a local server (VS Code Live Server), or just use the live link.
 
 ## Files
-- `index.html` — page structure + the SVG room (window, tree, fireplace, chair, table, origami animals)
-- `style.css` — warm theme, jagged tear cover, inspect card
-- `script.js` — snow, string lights, tear-open, GSAP ScrollTrigger zoom, animal inspect data
+- `index.html` — cover, loader, 3D stage, chapters
+- `style.css` — tear cover, inspect card, chapters
+- `script.js` — Three.js scene: room shell, fireplace, tree, window snow,
+  GLB model loading, GSAP ScrollTrigger camera path, raycast inspect
 
-## Libraries
-- GSAP + ScrollTrigger (CDN) for scroll-linked zoom
+## Libraries & free models
+- Three.js + GLTFLoader, GSAP ScrollTrigger (CDN)
+- Furniture GLBs (table, chairs, sofa, armchair, rug, lamps, bookcase):
+  3DAssets.dev "Bedroom and Living Room Furniture" pack, CC0
+- Origami GLBs (crane, fox, jumping frog, whale, boat):
+  vinish.dev papercraft pack, CC BY 4.0 (credit in site footer)
 - Later: Howler.js for the music directory
 
 ## Roadmap
 - [x] Tear-open "Happy Christmas" cover
-- [x] Warm room with chair, table, tree, fireplace
-- [x] Scroll to zoom into the table, inspect each origami animal
+- [x] Real 3D warm room with free furniture models
+- [x] Scroll camera: dolly in + pan over the desk, inspect origami
 - [ ] Music directory section
 - [ ] Clay modeling gallery section

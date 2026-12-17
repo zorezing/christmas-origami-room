@@ -1,70 +1,55 @@
-/* Christmas Origami Room — warm, friendly, paper-craft feel */
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  font-family: Georgia, 'Times New Roman', serif;
-  background: #2b160c;
-  color: #fdf6e3;
-  overflow-x: hidden;
-}
+/* Christmas Origami Room 3D */
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:Georgia,serif; background:#1c0f08; color:#fdf6e3; overflow-x:hidden; }
 
-/* ---------- tear-open cover ---------- */
-#cover { position: fixed; inset: 0; z-index: 50; cursor: pointer; }
-.tear-half {
-  position: absolute; inset: 0;
-  background: linear-gradient(160deg, #7a1f24, #4a1216);
-  display: grid; place-items: center;
-  transition: transform 1.4s cubic-bezier(.6,.05,.3,1), opacity 1.4s;
-}
-/* jagged torn edge down the middle */
-.tear-left  { clip-path: polygon(0 0, 52% 0, 47% 12%, 53% 25%, 46% 38%, 54% 52%, 47% 66%, 53% 80%, 48% 92%, 51% 100%, 0 100%); }
-.tear-right { clip-path: polygon(52% 0, 100% 0, 100% 100%, 51% 100%, 48% 92%, 53% 80%, 47% 66%, 54% 52%, 46% 38%, 53% 25%, 47% 12%); }
-#cover.torn .tear-left  { transform: translateX(-105%) rotate(-4deg); }
-#cover.torn .tear-right { transform: translateX(105%) rotate(4deg); }
-#cover.gone { display: none; }
-.cover-text { text-align: center; pointer-events: none; }
-.cover-text h1 {
-  font-size: clamp(3rem, 11vw, 7.5rem); line-height: 1.05;
-  color: #ffe9c4; text-shadow: 0 4px 30px rgba(255,180,80,.45);
-}
-.cover-text p { margin-top: 1rem; letter-spacing: .35em; text-transform: uppercase; font-size: .8rem; color: #f2c894; animation: pulse 1.8s infinite; }
-@keyframes pulse { 50% { opacity: .45; } }
-.snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.snow i { position: absolute; top: -10px; background: #fff; border-radius: 50%; opacity: .85; animation: fall linear infinite; }
-@keyframes fall { to { transform: translateY(110vh) translateX(30px); } }
+/* tear cover */
+#cover { position:fixed; inset:0; z-index:60; cursor:pointer; }
+.tear-half { position:absolute; inset:0; display:grid; place-items:center;
+  background:linear-gradient(160deg,#7a1f24,#420f13);
+  transition:transform 1.4s cubic-bezier(.6,.05,.3,1); }
+.tear-left  { clip-path:polygon(0 0,52% 0,47% 12%,53% 25%,46% 38%,54% 52%,47% 66%,53% 80%,48% 92%,51% 100%,0 100%); }
+.tear-right { clip-path:polygon(52% 0,100% 0,100% 100%,51% 100%,48% 92%,53% 80%,47% 66%,54% 52%,46% 38%,53% 25%,47% 12%); }
+#cover.torn .tear-left { transform:translateX(-105%) rotate(-4deg); }
+#cover.torn .tear-right { transform:translateX(105%) rotate(4deg); }
+#cover.gone { display:none; }
+.cover-text { text-align:center; pointer-events:none; }
+.cover-text h1 { font-size:clamp(3rem,11vw,7.5rem); line-height:1.05; color:#ffe9c4; text-shadow:0 4px 30px rgba(255,180,80,.45); }
+.cover-text p { margin-top:1rem; letter-spacing:.35em; text-transform:uppercase; font-size:.8rem; color:#f2c894; animation:pulse 1.8s infinite; }
+@keyframes pulse { 50% { opacity:.45; } }
+.snow { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.snow i { position:absolute; top:-10px; background:#fff; border-radius:50%; opacity:.85; animation:fall linear infinite; }
+@keyframes fall { to { transform:translateY(110vh) translateX(30px); } }
 
-/* ---------- room scene ---------- */
-#scene { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-#room { width: 100%; height: 100%; display: block; transform-origin: 50% 72%; }
-#scroll-space { height: 320vh; } /* scroll distance that drives the zoom */
-#hint {
-  position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
-  background: rgba(43,22,12,.72); padding: .55rem 1.2rem; border-radius: 999px;
-  font-size: .95rem; letter-spacing: .06em; transition: opacity .4s;
-}
-.animal { cursor: pointer; transition: filter .25s; }
-.animal:hover, .animal.active { filter: drop-shadow(0 0 10px rgba(255,215,94,.95)) brightness(1.12); }
+/* loader */
+#loader { position:fixed; inset:0; z-index:55; display:grid; place-items:center; background:#1c0f08; transition:opacity .6s; }
+#loader.done { opacity:0; pointer-events:none; }
+.loader-box { text-align:center; font-size:1.2rem; color:#ffe9c4; }
+.bar { width:240px; height:8px; background:#3a1e10; border-radius:99px; margin:14px auto 8px; overflow:hidden; }
+.bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#e63946,#ffd75e); transition:width .3s; }
+#load-text { font-size:.85rem; color:#b98a5e; }
 
-/* ---------- inspect card ---------- */
-#card {
-  position: absolute; right: 22px; bottom: 22px; width: min(330px, 86vw);
-  background: rgba(253,246,227,.97); color: #4a2617;
-  border-radius: 16px; padding: 1.2rem 1.3rem;
-  box-shadow: 0 18px 50px rgba(0,0,0,.45);
-  animation: rise .45s cubic-bezier(.2,.9,.3,1.2);
-}
-@keyframes rise { from { transform: translateY(26px); opacity: 0; } }
-#card h2 { font-size: 1.5rem; margin-bottom: .45rem; }
-#card-meta { margin-top: .7rem; font-size: .85rem; color: #8a5a36; font-style: italic; }
-#card-close {
-  position: absolute; top: 6px; right: 12px; border: 0; background: none;
-  font-size: 1.5rem; cursor: pointer; color: #8a5a36;
-}
+/* 3D stage */
+#stage { position:fixed; inset:0; z-index:1; }
+#scene3d { width:100%; height:100%; display:block; }
+#vignette { position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at center, transparent 55%, rgba(10,4,2,.55) 100%); }
+#scroll-space { height:600vh; position:relative; z-index:0; }
+#hint { position:absolute; bottom:26px; left:50%; transform:translateX(-50%); z-index:5;
+  background:rgba(28,15,8,.72); padding:.55rem 1.2rem; border-radius:999px; letter-spacing:.06em; }
 
-/* ---------- future chapters ---------- */
-.chapter {
-  min-height: 70vh; display: grid; place-content: center; text-align: center; gap: .8rem;
-  background: linear-gradient(180deg, #3a1e10, #2b160c); padding: 4rem 1.5rem;
-}
-.chapter h2 { font-size: clamp(2rem, 6vw, 3.2rem); color: #ffe9c4; }
-.chapter p { color: #e8c9a0; }
-footer { text-align: center; padding: 2rem; color: #b98a5e; background: #241208; }
+/* inspect card */
+#card { position:absolute; right:22px; bottom:22px; z-index:6; width:min(330px,86vw);
+  background:rgba(253,246,227,.97); color:#4a2617; border-radius:16px; padding:1.2rem 1.3rem;
+  box-shadow:0 18px 50px rgba(0,0,0,.5); animation:rise .45s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes rise { from { transform:translateY(26px); opacity:0; } }
+#card h2 { font-size:1.5rem; margin-bottom:.45rem; }
+#card-meta { margin-top:.7rem; font-size:.85rem; color:#8a5a36; font-style:italic; }
+#card-close { position:absolute; top:6px; right:12px; border:0; background:none; font-size:1.5rem; cursor:pointer; color:#8a5a36; }
+
+/* chapters after the 3D scroll */
+.chapter { position:relative; z-index:2; min-height:70vh; display:grid; place-content:center; text-align:center; gap:.8rem;
+  background:linear-gradient(180deg,#2b160c,#1c0f08); padding:4rem 1.5rem; }
+.chapter h2 { font-size:clamp(2rem,6vw,3.2rem); color:#ffe9c4; }
+.chapter p { color:#e8c9a0; }
+footer { position:relative; z-index:2; text-align:center; padding:2rem; color:#b98a5e; background:#140a05; line-height:1.9; }
+footer a { color:#f2c894; }
