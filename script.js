@@ -390,7 +390,7 @@ function buildFigure(def) {
   mesh.castShadow=true;
   // crease edges
   const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo,12),
-    new THREE.LineBasicMaterial({ color:0x000000, transparent:true, opacity:.18 }));
+    new THREE.LineBasicMaterial({ color:0x000000, transparent:true, opacity:.10 }));
   mesh.add(edges);
   mesh.userData.figure={ def, folded:Float32Array.from(positions),
     sheet:Float32Array.from(sheet), stages, maxStage:Math.max(...stages,1) };
@@ -481,7 +481,7 @@ function buildPanelFigure(def) {
 function setPanelFold(group, t) {  // t:1 folded, 0 unfolded; panels open in sequence
   const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
   group.userData.panels.forEach(p => {
-    const local = THREE.MathUtils.clamp((t - p.delay*.55)/.45, 0, 1);
+    const local = THREE.MathUtils.clamp((t - p.delay*.7)/.3, 0, 1);
     p.hinge.rotation.z = p.unfold * (1 - ease(local));
   });
 }
@@ -589,7 +589,7 @@ iRenderer.setPixelRatio(Math.min(devicePixelRatio,2));
 const iScene=new THREE.Scene();
 const iCamera=new THREE.PerspectiveCamera(38,1,.01,20);
 let iGroup=null, iMesh=null, unfoldT=0, unfoldTarget=0;
-let rot={x:.3,y:-.5}, zoom=1, dragging=false, lastPX=0, lastPY=0;
+let rot={x:.15,y:-.15}, zoom=1, dragging=false, lastPX=0, lastPY=0;
 
 function setFold(mesh,t){  // t: 1 = folded animal, 0 = flat sheet
   const f=mesh.userData.figure, arr=mesh.geometry.attributes.position.array;
@@ -610,7 +610,7 @@ function setFold(mesh,t){  // t: 1 = folded animal, 0 = flat sheet
 }
 function openInspect(id){
   const a=ANIMALS.find(x=>x.id===id); if(!a) return;
-  unfoldT=1; unfoldTarget=1; rot={x:.3,y:-.5}; zoom=1;
+  unfoldT=1; unfoldTarget=1; rot={x:.15,y:-.15}; zoom=1;
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
   iMesh=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
@@ -626,7 +626,7 @@ function openInspect(id){
   document.querySelector('.inspect-hint').innerHTML=
     'drag to rotate · scroll to zoom · <b>double-click to unfold</b>';
   inspectEl.hidden=false; document.body.style.overflow='hidden';
-  gsap.to(iGroup.position,{y:.16,duration:1.05,ease:'power3.out'});
+  gsap.to(iGroup.position,{y:.30,duration:1.05,ease:'power3.out'});
   gsap.fromTo(iGroup.rotation,{y:-2.0},{y:0,duration:1.05,ease:'power3.out'});
   resizeInspect();
 }
@@ -661,16 +661,16 @@ iCanvas.addEventListener('dblclick',()=>{
 });
 setInterval(()=>{
   if(inspectEl.hidden||!iGroup) return;
-  unfoldT+=(unfoldTarget-unfoldT)*.011;
+  unfoldT+=(unfoldTarget-unfoldT)*.0075;
   if(Math.abs(unfoldTarget-unfoldT)<.001) unfoldT=unfoldTarget;
   if(iMesh.userData.isPanels) setPanelFold(iMesh,unfoldT); else setFold(iMesh,unfoldT);
   const flat=1-unfoldT;
   iGroup.rotation.x=rot.x*(1-flat*.88);
   iGroup.rotation.y+=((rot.y)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
-  if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
+  if(unfoldTarget===1&&!dragging) rot.y=-.15+Math.sin(performance.now()*.00045)*.38; // gentle sway, never edge-on
   if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
   if(iMesh&&iMesh.material) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);
-  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.18*o;});
+  if(iMesh) iMesh.traverse(m=>{const o=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1); if(m.material&&m.material.uniforms)m.material.uniforms.uOpacity.value=o; if(m.isLineSegments)m.material.opacity=.10*o;});
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
