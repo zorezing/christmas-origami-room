@@ -71,3 +71,5 @@ body { font-family:Georgia,serif; background:#1c0f08; color:#fdf6e3; overflow-x:
 .chapter p { color:#e8c9a0; }
 footer { position:relative; z-index:2; text-align:center; padding:2rem; color:#b98a5e; background:#140a05; line-height:1.9; }
 footer a { color:#f2c894; }
+
+#inspect-ui{background:rgba(24,12,6,.55);border-radius:18px;padding:1rem 1.6rem;backdrop-filter:blur(6px)}

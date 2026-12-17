@@ -35,18 +35,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+renderer.toneMappingExposure = 1.02;
 const scene = new THREE.Scene();
 const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
-scene.environmentIntensity=.32;
+scene.environmentIntensity=.16;
 scene.background = new THREE.Color(0x1a0e06);
 const camera = new THREE.PerspectiveCamera(44, 1, 0.05, 60);
 camera.position.set(0, 2.35, 4.9);
 const lookTarget = new THREE.Vector3(-0.2, 0.85, -0.9);
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.5,.65,.82);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.5,.88);
 composer.addPass(bloom); composer.addPass(new OutputPass());
 function resize() {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth,innerHeight);
@@ -55,7 +55,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ---------- warm lighting like the reference ---------- */
-scene.add(new THREE.AmbientLight(0xffd9b0, 0.5));
+scene.add(new THREE.AmbientLight(0xffd9b0, 0.32));
 scene.add(new THREE.HemisphereLight(0xffe6c8, 0x4a2a18, 0.55));
 const pendantLight = new THREE.PointLight(0xffc37a, 22, 10, 1.7);
 pendantLight.position.set(-0.55, 2.05, -0.15); pendantLight.castShadow = true;
@@ -339,18 +339,18 @@ const noteTex = noteTexture();
 function paperMaterial(color) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex},
+    transparent:true, uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex}, uOpacity:{value:1},
       uLightDir:{value:new THREE.Vector3(.4,.8,.55).normalize()} },
     vertexShader: `attribute float shade; attribute float side; varying vec2 vUv; varying vec3 vN; varying float vShade; varying float vSide;
       void main(){ vUv=uv; vShade=shade; vSide=side; vN=normalize(normalMatrix*normal);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 uColor; uniform sampler2D uNote; uniform vec3 uLightDir;
+    fragmentShader: `uniform vec3 uColor; uniform sampler2D uNote; uniform vec3 uLightDir; uniform float uOpacity;
       varying vec2 vUv; varying vec3 vN; varying float vShade; varying float vSide;
       void main(){
         vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
         float diff=0.82+0.30*max(dot(n,uLightDir),0.0);
-        vec3 base = (vSide>0.5 || !gl_FrontFacing) ? uColor*vShade : texture2D(uNote,vUv).rgb;
-        gl_FragColor=vec4(base*diff*1.12,1.0); }`
+        vec3 base = uColor*vShade;
+        gl_FragColor=vec4(base*diff*1.05,uOpacity); }`
   });
 }
 
@@ -624,6 +624,7 @@ setInterval(()=>{
   iGroup.rotation.y+=((rot.y)-iGroup.rotation.y)*.12; // flip to inside of paper when flat
   if(unfoldTarget===1&&!dragging) rot.y+=.0035;   // gentle idle spin
   if(sheetPlane) sheetPlane.material.opacity=THREE.MathUtils.clamp((flat-.55)/.45,0,1);
+  if(iMesh) iMesh.material.uniforms.uOpacity.value=1-THREE.MathUtils.clamp((flat-.6)/.4,0,1);
   if(unfoldTarget===0&&unfoldT<.02) document.querySelector('.inspect-hint').innerHTML='double-click again to refold it';
   iCamera.position.set(0,.18,1.5*zoom);
   iCamera.lookAt(0,0,0);
