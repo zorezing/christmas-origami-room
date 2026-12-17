@@ -254,10 +254,10 @@ const frameMat = new THREE.MeshStandardMaterial({ color:0x4a2f1a, roughness:.7 }
 scene.add(winG);
 const snowGeo = new THREE.BufferGeometry();
 const snowPos = new Float32Array(500*3);
-for (let i=0;i<500;i++){ snowPos[i*3]=1.3+Math.random()*1.3; snowPos[i*3+1]=.82+Math.random()*1.82;
-  snowPos[i*3+2]=-ROOM.d/2+.06; }
+for (let i=0;i<500;i++){ snowPos[i*3]=-.7+Math.random()*1.4; snowPos[i*3+1]=-.9+Math.random()*1.8;
+  snowPos[i*3+2]=.02; }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
-scene.add(new THREE.Points(snowGeo,
+winG.add(new THREE.Points(snowGeo,
   new THREE.PointsMaterial({ color:0xffffff, size:.014, transparent:true, opacity:.85, depthWrite:false })));
 
 /* christmas tree right-back, by the window */
@@ -367,7 +367,7 @@ const noteTex = noteTexture();
 function paperMaterial(color) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    transparent:true, uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex}, uOpacity:{value:1},
+    transparent:true, depthWrite:false, uniforms: { uColor:{value:new THREE.Color(color)}, uNote:{value:noteTex}, uOpacity:{value:1},
       uLightDir:{value:new THREE.Vector3(.4,.8,.55).normalize()} },
     vertexShader: `attribute float shade; attribute float side; varying vec2 vUv; varying vec3 vN; varying float vShade; varying float vSide;
       void main(){ vUv=uv; vShade=shade; vSide=side; vN=normalize(normalMatrix*normal);
@@ -643,7 +643,7 @@ renderer.setAnimationLoop(()=>{
   garlandBulbs.forEach((b,i)=>b.material.emissiveIntensity=1.7+Math.sin(t*3+i)*.6);
   star.rotation.y=t*.6;
   const p=snowGeo.attributes.position;
-  for(let i=0;i<p.count;i++){ let y=p.getY(i)-.0035; if(y<.82)y=2.64; p.setY(i,y); }
+  for(let i=0;i<p.count;i++){ let y=p.getY(i)-.0035; if(y<-.9)y=.9; p.setY(i,y); }
   p.needsUpdate=true;
   camera.lookAt(lookTarget);
   composer.render();
@@ -685,7 +685,7 @@ function openInspect(id){
   if(iGroup) iScene.remove(iGroup);
   iGroup=new THREE.Group();
   iMesh=a.def.panels?buildPanelFigure(a.def):buildFigure(a.def);
-  iMesh.scale.setScalar(.9);
+  iMesh.scale.setScalar(.78);
   iMesh.position.y=-.30;
   iGroup.add(iMesh); iGroup.position.y=-1.1;
   sheetPlane=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),
