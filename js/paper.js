@@ -45,6 +45,20 @@ export const PAPER_DEFAULTS = Object.freeze({
   edgeColor: '#efe6d0',
   inkColor: '#120a05', // near-black brown (was pale indigo #33304e)
   roughnessInner: 1.0, // fully matte: no specular sheen over the ink (see innerMat)
+  // Linear diffuse scale for the inner sheet. NOT a tint: it caps the
+  // sheet's HDR luminance below the bloom high-pass threshold (0.88 in
+  // lighting.js). Unscaled, the cream paper renders at HDR luminance
+  // ~2.0-2.5 under the pendant+spot, so the whole sheet is a bloom
+  // emitter and additive warm bloom floods the glyphs (measured ink
+  // rgb(226,195,155), contrast 1.55:1, despite near-black texture ink).
+  // At 0.30 the paper sits at ~0.6-0.75 HDR — under the threshold with
+  // margin for the pendant hotspot and fire flicker — emits no bloom,
+  // and still reads warm cream after ACES (measured paper
+  // rgb(231,204,168), ink rgb(3,0,0), contrast 13.6:1). Do not raise
+  // toward 0.35+: 0.35 is already near the cliff, 0.45 blooms again
+  // (contrast 3.1:1). The scale is linear (THREE.Color.setScalar),
+  // not an sRGB hex grey.
+  innerDiffuseScale: 0.30,
   roughnessOuter: 0.86,
 });
 
@@ -632,17 +646,32 @@ export function buildPaperMesh(asset, THREE, opts = {}) {
   // --- materials: opaque, culled, never swapped/faded ---
   const noteTex = makeNoteTexture(asset, THREE, opts);
   const outerTex = makeOuterTexture(asset, THREE, opts);
-  // Ink-contrast guarantee (v9 QA: note read pale gold). The texture ink
-  // is ~18:1 on cream, but a Standard material adds albedo-independent
-  // warm GGX/IBL specular (F0=0.04) under the ~10x overhead pendant+spot
-  // irradiance: that sheen is ~60% of the ink's rendered brightness while
-  // the paper is already ACES-saturated, so only the ink lifts. Physical
-  // material with specularIntensity 0 + roughness 1 removes the sheen;
-  // envMapIntensity caps IBL; and NO bumpMap here — bump from the note
-  // texture perturbs normals at every glyph edge, fringing strokes with
-  // warm specular. Creases are already drawn into the map.
+  // Ink-contrast guarantee (v9/v10 QA: note read pale gold). Two
+  // albedo-independent additive terms lift the ink while the paper is
+  // already ACES-saturated:
+  //  1. GGX/IBL specular (F0=0.04) under the overhead pendant+spot.
+  //     Physical material with specularIntensity 0 + roughness 1
+  //     removes it (r170: specularIntensity scales F0 and F90 to 0);
+  //     envMapIntensity caps IBL diffuse. NO bumpMap here — bump from
+  //     the note texture perturbs normals at every glyph edge, fringing
+  //     strokes with warm specular. Creases are drawn into the map.
+  //  2. Bloom — the dominant term, missed by the v10 fix. The lit cream
+  //     paper is HDR luminance ~2.0-2.5, far above UnrealBloom's 0.88
+  //     high-pass threshold (smoothWidth 0.01, a cliff), so the entire
+  //     sheet emits additive warm bloom that floods the glyphs.
+  //     Measured with the real lighting rig: ink contrast 1.55:1 with
+  //     bloom, 18:1 without; MeshLambert (no specular at all) still
+  //     1.67:1, and unlit MeshBasic still 3.3:1 because its paper
+  //     luminance (~0.94) also clears the threshold. toneMapped=false
+  //     is a no-op through the EffectComposer/OutputPass chain.
+  //     The only material-side cure is keeping the sheet's HDR output
+  //     under the threshold: color scales the diffuse (paper AND ink)
+  //     by PAPER_DEFAULTS.innerDiffuseScale. The material stays lit —
+  //     fold shading, shadows and same-sheet behaviour are unchanged —
+  //     it is simply no longer a bloom emitter.
   const innerMat = new THREE.MeshPhysicalMaterial({
     map: noteTex,
+    color: new THREE.Color().setScalar(PAPER_DEFAULTS.innerDiffuseScale),
     roughness: PAPER_DEFAULTS.roughnessInner,
     metalness: 0,
     specularIntensity: 0,

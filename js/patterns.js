@@ -1,4 +1,9 @@
-// patterns.js — profile-first single-square crease patterns (v10).
+// patterns.js — profile-first single-square crease patterns (v11).
+// v11: dog and fox come from js/dog-profile.mjs / js/fox-profile.mjs
+// (corner-pocket chain profile unions, iteration 2); their v10 SPECS
+// below are retained unused. Ducks still build from SPECS[2..3].
+import { buildDogAsset } from './dog-profile.mjs?v=11';
+import { fox as foxAsset } from './fox-profile.mjs?v=11';
 //
 // Design (blueprint profile-first figurine, documented simplification):
 // each animal is ONE square sheet tiled exactly. The root face is an
@@ -1975,6 +1980,7 @@ const SPECS = [
  }
 ];
 
-export const assets = SPECS.map(buildProfileAsset);
+export const assets = [buildDogAsset(), foxAsset,
+  ...SPECS.slice(2).map(buildProfileAsset)];
 export const [dog, fox, duckYellow, duckWhite] = assets;
 export default assets;
