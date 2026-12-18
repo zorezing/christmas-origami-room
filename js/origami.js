@@ -3,9 +3,9 @@
 // Hierarchy per §8.3: Placement (home/pad) > SupportRoot (authored
 // orientation + lift envelope, no table clipping) > FoldRoot (paper mesh).
 import * as THREE from 'three';
-import { ANIMALS } from './origami-assets.js?v=9';
-import { sample, faceWorldPoints, FoldPlayer, createSampler, smoothstep } from './fold-engine.js?v=9';
-import { buildPaperMesh } from './paper.js?v=9';
+import { ANIMALS } from './origami-assets.js?v=10';
+import { sample, faceWorldPoints, FoldPlayer, createSampler, smoothstep } from './fold-engine.js?v=10';
+import { buildPaperMesh } from './paper.js?v=10';
 
 export { ANIMALS };
 

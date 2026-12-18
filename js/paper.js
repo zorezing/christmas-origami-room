@@ -43,8 +43,8 @@ export const PAPER_DEFAULTS = Object.freeze({
   innerColor: '#fffaf0', // near-white cream: max contrast under the ink
   outerColor: '#e8e0cc',
   edgeColor: '#efe6d0',
-  inkColor: '#1c110a', // near-black brown (was pale indigo #33304e)
-  roughnessInner: 0.9,
+  inkColor: '#120a05', // near-black brown (was pale indigo #33304e)
+  roughnessInner: 1.0, // fully matte: no specular sheen over the ink (see innerMat)
   roughnessOuter: 0.86,
 });
 
@@ -116,7 +116,7 @@ function toCanvasTexture(canvas, THREE, opts) {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = opts.anisotropy ?? 8; // driver/three clamps to hardware max
+  tex.anisotropy = opts.anisotropy ?? 16; // driver/three clamps to hardware max
   tex.needsUpdate = true;
   return tex;
 }
@@ -236,7 +236,7 @@ function drawNote(ctx, asset, size) {
   // Deepen any author ink halfway to near-black brown: hue family is
   // kept, contrast on cream paper is guaranteed (~17:1 for the default).
   const rawInk = parseColor(content.inkColor, PAPER_DEFAULTS.inkColor);
-  const deep = parseColor('#160c06', '#160c06');
+  const deep = parseColor('#0d0603', '#0d0603');
   const ink = {
     r: rawInk.r * 0.45 + deep.r * 0.55,
     g: rawInk.g * 0.45 + deep.g * 0.55,
@@ -263,7 +263,7 @@ function drawNote(ctx, asset, size) {
       blocks.push({ kind: 'title', lines, px: titlePx, lineH, ruleGap });
       height += lines.length * lineH + ruleGap + bodyPx * 0.55;
     }
-    ctx.font = `600 ${bodyPx}px ${NOTE_FONT}`;
+    ctx.font = `700 ${bodyPx}px ${NOTE_FONT}`;
     for (const para of content.paragraphs) {
       const lines = wrapText(ctx, para, maxWidth);
       const lineH = bodyPx * 1.42;
@@ -299,7 +299,7 @@ function drawNote(ctx, asset, size) {
       ? `700 ${block.px}px ${NOTE_FONT}`
       : block.kind === 'signature'
         ? `italic 700 ${block.px}px ${NOTE_FONT}`
-        : `600 ${block.px}px ${NOTE_FONT}`;
+        : `700 ${block.px}px ${NOTE_FONT}`;
     for (const line of block.lines) {
       const baseline = y + block.px * 0.82;
       if (baseline > bottomLimit) return; // last-resort guard, see fit loop
@@ -309,6 +309,12 @@ function drawNote(ctx, asset, size) {
         : block.kind === 'signature'
           ? size - marginX - w - block.px * 0.85 // room for the heart
           : marginX;
+      // Stroke-thicken by ~3.5% of the font size: glyph cores stay
+      // full-ink after mip minification + bloom bleed at reading size.
+      ctx.strokeStyle = cssColor(ink, 1);
+      ctx.lineWidth = Math.max(1, block.px * 0.035);
+      ctx.lineJoin = 'round';
+      ctx.strokeText(line, x, baseline);
       ctx.fillText(line, x, baseline);
       if (block.kind === 'signature' && content.doodle !== false &&
           line === block.lines[block.lines.length - 1]) {
@@ -626,12 +632,21 @@ export function buildPaperMesh(asset, THREE, opts = {}) {
   // --- materials: opaque, culled, never swapped/faded ---
   const noteTex = makeNoteTexture(asset, THREE, opts);
   const outerTex = makeOuterTexture(asset, THREE, opts);
-  const innerMat = new THREE.MeshStandardMaterial({
+  // Ink-contrast guarantee (v9 QA: note read pale gold). The texture ink
+  // is ~18:1 on cream, but a Standard material adds albedo-independent
+  // warm GGX/IBL specular (F0=0.04) under the ~10x overhead pendant+spot
+  // irradiance: that sheen is ~60% of the ink's rendered brightness while
+  // the paper is already ACES-saturated, so only the ink lifts. Physical
+  // material with specularIntensity 0 + roughness 1 removes the sheen;
+  // envMapIntensity caps IBL; and NO bumpMap here — bump from the note
+  // texture perturbs normals at every glyph edge, fringing strokes with
+  // warm specular. Creases are already drawn into the map.
+  const innerMat = new THREE.MeshPhysicalMaterial({
     map: noteTex,
-    bumpMap: noteTex, // creases/grain catch raking light, very subtle
-    bumpScale: 0.02,
     roughness: PAPER_DEFAULTS.roughnessInner,
     metalness: 0,
+    specularIntensity: 0,
+    envMapIntensity: 0.35,
     side: THREE.FrontSide,
   });
   const outerMat = new THREE.MeshStandardMaterial({

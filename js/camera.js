@@ -14,8 +14,11 @@
  *   .setScrollEnabled(b)   pause/resume the scrub while inspecting
  *   .tick()                camera.lookAt(lookTarget)
  *   .currentShotIndex / .dispose()
- * Plus pure reading-pose helpers: READING_ORBIT, readingOrbitFor(),
- * steerToReadingOrbit() — main.js owns the orbit state and steers it.
+ * Plus pure reading/inspect-pose helpers: READING_ORBIT,
+ * readingOrbitFor(), steerToReadingOrbit(), INSPECT_ORBIT,
+ * inspectOrbitFor(), steerToInspectOrbit() — main.js owns the orbit
+ * state and steers it (to reading while Unfolding, back to inspect
+ * while Refolding, so refold never strands the camera top-down).
  */
 import * as THREE from 'three';
 
@@ -77,6 +80,51 @@ export function steerToReadingOrbit(orbit, paperSizeM, frac, dt, aspect = 16 / 9
   orbit.yaw += (goal.yaw - orbit.yaw) * k;
   orbit.pitch += (pitchGoal - orbit.pitch) * k;
   orbit.dist += (distGoal - orbit.dist) * k;
+  const lift = Number.isFinite(orbit.targetLift) ? orbit.targetLift : 0.09;
+  orbit.targetLift = lift + (goal.targetLift - lift) * k;
+  return orbit;
+}
+
+/**
+ * Inspect pose: the orbit selectAnimal() starts from — three-quarter
+ * view of the folded animal on the pad. Distances match the original
+ * selectAnimal() values so focus-in and refold-return land identically.
+ */
+export const INSPECT_ORBIT = Object.freeze({
+  yaw: 0.35,
+  pitch: 0.62,
+  distLargeM: 1.0, // paperSizeM > 0.25 (dog 0.26)
+  distSmallM: 0.75, // fox 0.25, ducks 0.16
+  targetLiftM: 0.09,
+});
+
+export function inspectOrbitFor(paperSizeM) {
+  const L = Number.isFinite(paperSizeM) && paperSizeM > 0 ? paperSizeM : 0.3;
+  return {
+    yaw: INSPECT_ORBIT.yaw,
+    pitch: INSPECT_ORBIT.pitch,
+    dist: L > 0.25 ? INSPECT_ORBIT.distLargeM : INSPECT_ORBIT.distSmallM,
+    targetLift: INSPECT_ORBIT.targetLiftM,
+  };
+}
+
+/**
+ * Steer an orbit back toward the inspect pose as the sheet refolds
+ * (frac: 0 folded -> 1 flat, same convention as steerToReadingOrbit).
+ * Mirror image of the reading steer: gentle departure from the reading
+ * pose while the sheet is still flat (rate 1.6/s at frac=1), tightening
+ * as it folds (4.0/s at frac=0) so the folded animal lands framed at
+ * the inspect angle. Frame-rate independent; mutates and returns orbit.
+ * Callers snap to inspectOrbitFor() on fold completion (skip/reduced
+ * motion can outrun the exponential), unless the user is dragging.
+ */
+export function steerToInspectOrbit(orbit, paperSizeM, frac, dt) {
+  const goal = inspectOrbitFor(paperSizeM);
+  const f = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 0));
+  const k = 1 - Math.exp(-Math.max(0, dt || 0) * (1.6 + 2.4 * (1 - f)));
+  orbit.yaw += (goal.yaw - orbit.yaw) * k;
+  orbit.pitch += (goal.pitch - orbit.pitch) * k;
+  orbit.dist += (goal.dist - orbit.dist) * k;
   const lift = Number.isFinite(orbit.targetLift) ? orbit.targetLift : 0.09;
   orbit.targetLift = lift + (goal.targetLift - lift) * k;
   return orbit;

@@ -2,12 +2,13 @@
 // Selection focuses the camera and slides the animal to the tabletop pad;
 // the SAME sheet unfolds on the table (no overlay clone, no fade).
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=9';
-import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=9';
-import { loadAnimals, TABLE } from './origami.js?v=9';
-import { createMachine } from './state.js?v=9';
-import { createCameraDirector, steerToReadingOrbit } from './camera.js?v=9';
-import { createUI } from './ui.js?v=9';
+import { buildRoom } from './room.js?v=10';
+import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=10';
+import { loadAnimals, TABLE } from './origami.js?v=10';
+import { createMachine } from './state.js?v=10';
+import { createCameraDirector, steerToReadingOrbit, steerToInspectOrbit,
+  readingOrbitFor, inspectOrbitFor } from './camera.js?v=10';
+import { createUI } from './ui.js?v=10';
 
 const $ = id => document.getElementById(id);
 let ui, machine, director, rendererKit, scene, camera, lighting, room, animals;
@@ -121,7 +122,7 @@ function selectAnimal(id, queueUnfold = false) {
   if (machine.state === 'Focusing' && selected === a) { machine.dispatch({ type: 'QUEUE_UNFOLD' }); return; }
   if (!machine.dispatch({ type: 'SELECT', id })) return;
   selected = a; director?.setScrollEnabled(false); ui.hideCard();
-  orbit = { yaw: 0.35, pitch: 0.62, dist: a.def.paperSizeM > 0.25 ? 1.0 : 0.75 };
+  orbit = inspectOrbitFor(a.def.paperSizeM); // yaw .35, pitch .62, dist by size, lift .09
   // others aside first, selected slides to pad, turns to face viewer
   const dur = reduced ? 0 : 0.9;
   clearOthers(a, reduced ? 0 : 0.7);
@@ -210,8 +211,19 @@ function bindControls() {
   $('ctl-skip').addEventListener('click', () => {
     const s = machine.state;
     if (s === 'Inspecting') { machine.dispatch({ type: 'UNFOLD' }); }
-    selected.player.seek(selected.player.target === 0 || s === 'Inspecting' ? 0 : selected.def.durationSec);
+    const seekFlat = selected.player.target === 0 || s === 'Inspecting';
+    // FoldPaused accepts no FOLD_COMPLETE: resume toward the seek target
+    // first or skip-while-paused strands the machine in FoldPaused.
+    if (s === 'FoldPaused')
+      machine.dispatch({ type: 'RESUME', direction: seekFlat ? 'flat' : 'folded' });
+    selected.player.seek(seekFlat ? 0 : selected.def.durationSec);
     machine.dispatch({ type: 'FOLD_COMPLETE' });
+    // The seek bypassed tick steering: land exactly on the endpoint pose.
+    if (machine.state === 'Reading')
+      orbit = readingOrbitFor(selected.def.paperSizeM, innerWidth / innerHeight);
+    else if (machine.state === 'Inspecting')
+      orbit = inspectOrbitFor(selected.def.paperSizeM);
+    if (['Reading', 'Inspecting'].includes(machine.state)) applyOrbit();
     const bar=$('ctl-progress'); if(bar) bar.value=selected.player.time===0?100:0;
     if (machine.state === 'Returning') finishReturn();
     syncControls();
@@ -315,13 +327,30 @@ function tick() {
     const done = selected.player.tick(dt);
     const D = selected.def.durationSec, frac = 1 - selected.player.time / D;
     const bar = $('ctl-progress'); if (bar) bar.value = Math.round(frac * 100);
-    // reading camera: widen + steepen as sheet flattens
-    if (machine.state === 'Unfolding') {
-      steerToReadingOrbit(orbit, selected.def.paperSizeM, frac, dt, innerWidth / innerHeight);
+    // Camera follows the fold both ways: steepen to the reading pose as
+    // the sheet flattens, return to the inspect pose as it refolds
+    // (incl. Reverse/Back from Reading). Never fight an active drag;
+    // FoldPaused/Reading/Inspecting do not steer, so pause/resume and
+    // user orbiting in those states are untouched.
+    if (!dragging) {
+      if (machine.state === 'Unfolding')
+        steerToReadingOrbit(orbit, selected.def.paperSizeM, frac, dt, innerWidth / innerHeight);
+      else
+        steerToInspectOrbit(orbit, selected.def.paperSizeM, frac, dt);
       applyOrbit();
     }
     if (done) {
       machine.dispatch({ type: 'FOLD_COMPLETE' });
+      // Exponential steering can lag on short reverses / reduced motion:
+      // land exactly on the endpoint pose (unless the user is dragging,
+      // in which case their orbit wins). Returning is handled below.
+      if (!dragging && machine.state === 'Reading') {
+        orbit = readingOrbitFor(selected.def.paperSizeM, innerWidth / innerHeight);
+        applyOrbit();
+      } else if (!dragging && machine.state === 'Inspecting') {
+        orbit = inspectOrbitFor(selected.def.paperSizeM);
+        applyOrbit();
+      }
       if (machine.state === 'Returning') finishReturn();
       syncControls();
     }
