@@ -112,7 +112,7 @@ export function createCameraDirector(camera, gsap, opts = {}) {
   function setScrollEnabled(enabled) {
     const st = scrollTween?.scrollTrigger;
     if (!st) return;
-    if (enabled) st.enable(); else st.disable(false); // keep current pose
+    if (enabled) { st.enable(); scrollTween?.play(); } else { st.disable(false); scrollTween?.pause(); }
   }
 
   return {

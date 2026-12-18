@@ -2,12 +2,12 @@
 // Selection focuses the camera and slides the animal to the tabletop pad;
 // the SAME sheet unfolds on the table (no overlay clone, no fade).
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=7';
-import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=7';
-import { loadAnimals, TABLE } from './origami.js?v=7';
-import { createMachine } from './state.js?v=7';
-import { createCameraDirector } from './camera.js?v=7';
-import { createUI } from './ui.js?v=7';
+import { buildRoom } from './room.js?v=8';
+import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=8';
+import { loadAnimals, TABLE } from './origami.js?v=8';
+import { createMachine } from './state.js?v=8';
+import { createCameraDirector } from './camera.js?v=8';
+import { createUI } from './ui.js?v=8';
 
 const $ = id => document.getElementById(id);
 let ui, machine, director, rendererKit, scene, camera, lighting, room, animals;
@@ -63,6 +63,7 @@ async function boot() {
 function syncControls() {
   const s = machine.state, bar = $('stage-controls');
   if (!bar) return;
+  document.body.classList.toggle('inspecting', !!(selected && ['Focusing','Inspecting','Unfolding','FoldPaused','Reading','Refolding'].includes(s)));
   bar.hidden = !(selected && ['Focusing','Inspecting','Unfolding','FoldPaused','Reading','Refolding'].includes(s));
   $('ctl-title').textContent = selected ? selected.def.label : '';
   $('ctl-unfold').textContent =
@@ -87,6 +88,10 @@ function selectAnimal(id, queueUnfold = false) {
   window.gsap.to(a.placement.rotation, { y: 0, duration: dur, ease: 'power2.inOut' });
   applyOrbit(true);
   setTimeout(() => {
+    window.gsap.killTweensOf(a.placement.position); window.gsap.killTweensOf(a.placement.rotation);
+    window.gsap.killTweensOf(camera.position); window.gsap.killTweensOf(director.lookTarget);
+    a.placement.position.set(PAD.x, TABLE.topY, PAD.z); a.placement.rotation.y = 0;
+    applyOrbit(false);
     machine.dispatch({ type: 'FOCUS_COMPLETE' });
     if (machine.state === 'Unfolding' || queueUnfold) startFold(0);
     syncControls();
@@ -101,13 +106,16 @@ function applyOrbit(animate = false) {
     PAD.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist,
     TABLE.topY + 0.09 + Math.sin(orbit.pitch) * orbit.dist,
     PAD.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist);
-  if (animate && !reduced) director.focusOn(pos.toArray(), target.toArray(), 0.9);
+  if (animate && !reduced) {
+    window.gsap.to(camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: 0.9, ease: 'power2.inOut', overwrite: 'auto' });
+    window.gsap.to(director.lookTarget, { x: target.x, y: target.y, z: target.z, duration: 0.9, ease: 'power2.inOut', overwrite: 'auto' });
+  }
   else { camera.position.copy(pos); director.lookTarget.copy(target); }
 }
 
 function startFold(target) {
   if (!selected) return;
-  selected.player.speed = reduced ? 6 : 1;
+  selected.player.speed = reduced ? 8 : 1.6;
   selected.player.playTo(target);
   ui.rustle?.();
 }
@@ -162,6 +170,7 @@ function bindControls() {
     if (s === 'Inspecting') { machine.dispatch({ type: 'UNFOLD' }); }
     selected.player.seek(selected.player.target === 0 || s === 'Inspecting' ? 0 : selected.def.durationSec);
     machine.dispatch({ type: 'FOLD_COMPLETE' });
+    const bar=$('ctl-progress'); if(bar) bar.value=selected.player.time===0?100:0;
     if (machine.state === 'Returning') finishReturn();
     syncControls();
   });
@@ -250,4 +259,5 @@ function tick() {
   rendererKit.render(scene, camera);
 }
 
+window.__origami={get animals(){return animals},get selected(){return selected},selectAnimal,toggleUnfold,closeInspect,get camera(){return camera},get machine(){return machine}};
 boot();

@@ -3,9 +3,9 @@
 // Hierarchy per §8.3: Placement (home/pad) > SupportRoot (authored
 // orientation + lift envelope, no table clipping) > FoldRoot (paper mesh).
 import * as THREE from 'three';
-import { ANIMALS } from './origami-assets.js?v=7';
-import { sample, faceWorldPoints, FoldPlayer, smoothstep } from './fold-engine.js?v=7';
-import { buildPaperMesh } from './paper.js?v=7';
+import { ANIMALS } from './origami-assets.js?v=8';
+import { sample, faceWorldPoints, FoldPlayer, createSampler, smoothstep } from './fold-engine.js?v=8';
+import { buildPaperMesh } from './paper.js?v=8';
 
 export { ANIMALS };
 export const TABLE = { topY: 0.75, center: new THREE.Vector3(0, 0.75, 0.2), pad: new THREE.Vector3(0, 0.75, 0.2) };
@@ -18,11 +18,11 @@ function liftEnvelope(compiled, def) {
   const N = 240, raw = new Float64Array(N + 1);
   for (let i = 0; i <= N; i++) {
     const t = def.durationSec * i / N;
-    const mats = sample(compiled, t);
+    const mats = sample(def, t);
     const a = supportAngle(t, def.durationSec), ca = Math.cos(a), sa = Math.sin(a);
     let minY = Infinity;
     for (const f of def.faces)
-      for (const p of faceWorldPoints(compiled, f.id, mats)) {
+      for (const p of faceWorldPoints(def, f.id, mats)) {
         const y = p[1] * ca - p[2] * sa;
         if (y < minY) minY = y;
       }
@@ -59,7 +59,7 @@ export async function loadAnimals(scene, onProgress = () => {}) {
     const placement = new THREE.Group(); placement.add(support);
     const home = new THREE.Vector3(
       TABLE.center.x + def.home.position[0], TABLE.topY,
-      TABLE.center.z + def.home.position[1]);
+      TABLE.center.z + def.home.position[2]);
     placement.position.copy(home);
     placement.rotation.y = THREE.MathUtils.degToRad(def.home.yawDeg || 0);
     scene.add(placement);
@@ -75,7 +75,7 @@ export async function loadAnimals(scene, onProgress = () => {}) {
       def, compiled, paper, placement, support, foldRoot, pickProxy: proxy,
       home, homeYaw: placement.rotation.y, lift, player: null,
       setTime(t) {
-        const mats = sample(compiled, t);
+        const mats = sample(def, t);
         const threeMats = new Map();
         for (const [fid, m] of mats) threeMats.set(fid, new THREE.Matrix4().fromArray(m));
         paper.update(threeMats);
@@ -88,7 +88,7 @@ export async function loadAnimals(scene, onProgress = () => {}) {
         proxy.position.copy(ctr);
       },
     };
-    inst.player = new FoldPlayer(compiled, { onSample: (_m, t) => inst.setTime(t) });
+    inst.player = new FoldPlayer(createSampler(def), { onSample: (_m, t) => inst.setTime(t) });
     inst.setTime(def.durationSec);           // spawn folded, t=D
     animals.set(def.id, inst);
     onProgress(++done / ANIMALS.length);

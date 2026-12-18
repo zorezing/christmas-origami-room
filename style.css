@@ -175,3 +175,6 @@ button{font:inherit;cursor:pointer}
 #ctl-hint{margin:.15rem 0 .5rem;opacity:.85;font-size:.85rem}
 #ctl-progress{width:100%;margin-top:.5rem}
 #letter-reader{position:fixed;right:1rem;top:1rem;z-index:31;max-width:min(90vw,380px);max-height:80vh;overflow:auto}
+
+body.inspecting #animal-list,body.inspecting #hint{display:none!important}
+#stage-controls{bottom:1.2rem}
