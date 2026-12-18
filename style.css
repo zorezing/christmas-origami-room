@@ -169,3 +169,9 @@ button{font:inherit;cursor:pointer}
   *,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important}
   #cover.torn .cover-left,#cover.torn .cover-right{transform:none;opacity:0}
 }
+
+#stage-controls{position:fixed;left:50%;transform:translateX(-50%);bottom:1rem;z-index:30;text-align:center;max-width:min(94vw,640px)}
+#stage-controls h2{margin:.1rem 0;font-size:1.05rem}
+#ctl-hint{margin:.15rem 0 .5rem;opacity:.85;font-size:.85rem}
+#ctl-progress{width:100%;margin-top:.5rem}
+#letter-reader{position:fixed;right:1rem;top:1rem;z-index:31;max-width:min(90vw,380px);max-height:80vh;overflow:auto}

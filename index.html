@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Christmas Paper Room — Happy Christmas</title>
 <meta name="description" content="Tear open the cover, wander a warm Christmas room, and unfold the paper animals on the table to read the note inside each one.">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script type="importmap">
 {
   "imports": {
@@ -65,26 +65,31 @@
 <!-- Keyboard / DOM animal list -->
 <nav id="animal-list" aria-label="Paper animals on the table">
   <span class="nav-label" aria-hidden="true">On the table</span>
-  <button type="button" data-animal="crane">🕊 Crane</button>
   <button type="button" data-animal="fox">🦊 Fox</button>
-  <button type="button" data-animal="duck">🦆 Duck</button>
+  <button type="button" data-animal="duck-yellow">🦆 Yellow duck</button>
+  <button type="button" data-animal="duck-white">🕊 White duck</button>
   <button type="button" data-animal="dog">🐶 Dog</button>
 </nav>
 
 <button id="sound-toggle" type="button" aria-pressed="false" aria-label="Turn sound on">🔇 Sound off</button>
 
-<!-- Inspect overlay: animal flies up over the blurred room -->
-<section id="inspect" hidden role="dialog" aria-modal="true" aria-labelledby="inspect-title">
-  <canvas id="inspect3d" aria-label="The paper animal, up close. Drag to turn it, scroll or pinch to zoom."></canvas>
-  <div id="inspect-caption" class="pill-card">
-    <h2 id="inspect-title"></h2>
-    <p id="inspect-body"></p>
-    <p id="inspect-hint">Drag to turn it · double-click to unfold</p>
-    <div class="inspect-actions">
-      <button id="inspect-unfold" type="button">Unfold it</button>
-      <button id="inspect-close" type="button">Put it back</button>
-    </div>
+<!-- Stage controls: same sheet unfolds on the table -->
+<section id="stage-controls" class="pill-card" hidden aria-label="Origami controls">
+  <h2 id="ctl-title"></h2>
+  <p id="ctl-hint">Drag to orbit · scroll to zoom · double-click or Unfold</p>
+  <div class="inspect-actions">
+    <button id="ctl-unfold" type="button">✉ Unfold</button>
+    <button id="ctl-pause" type="button">⏸ Pause</button>
+    <button id="ctl-reverse" type="button">↩ Reverse</button>
+    <button id="ctl-skip" type="button">⏭ Skip</button>
+    <button id="ctl-read" type="button">📖 Read letter</button>
+    <button id="ctl-back" type="button">Put it back</button>
   </div>
+  <progress id="ctl-progress" max="100" value="0" aria-label="Unfold progress"></progress>
+</section>
+<section id="letter-reader" class="pill-card" hidden aria-label="Letter reader">
+  <h2 id="reader-title"></h2><div id="reader-body"></div>
+  <button id="reader-close" type="button">Close</button>
 </section>
 
 <p id="live-region" class="visually-hidden" aria-live="polite" role="status"></p>
@@ -266,6 +271,6 @@
   <p>Merry Christmas. Fold something for someone.</p>
 </footer>
 
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>
