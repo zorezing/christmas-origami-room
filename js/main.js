@@ -2,13 +2,13 @@
 // Selection focuses the camera and slides the animal to the tabletop pad;
 // the SAME sheet unfolds on the table (no overlay clone, no fade).
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=11';
-import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=11';
-import { loadAnimals, TABLE } from './origami.js?v=11';
-import { createMachine } from './state.js?v=11';
+import { buildRoom } from './room.js?v=12';
+import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=12';
+import { loadAnimals, TABLE } from './origami.js?v=12';
+import { createMachine } from './state.js?v=12';
 import { createCameraDirector, steerToReadingOrbit, steerToInspectOrbit,
-  readingOrbitFor, inspectOrbitFor } from './camera.js?v=11';
-import { createUI } from './ui.js?v=11';
+  readingOrbitFor, inspectOrbitFor } from './camera.js?v=12';
+import { createUI } from './ui.js?v=12';
 
 const $ = id => document.getElementById(id);
 let ui, machine, director, rendererKit, scene, camera, lighting, room, animals;

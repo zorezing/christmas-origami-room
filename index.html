@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Christmas Paper Room — Happy Christmas</title>
 <meta name="description" content="Tear open the cover, wander a warm Christmas room, and unfold the paper animals on the table to read the note inside each one.">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script type="importmap">
 {
   "imports": {
@@ -37,6 +37,26 @@
     <p class="cover-note">Sound stays off until you turn it on.</p>
   </div>
 </div>
+<script>
+/* Tear handler bound immediately, before the 3D module/CDNs load.
+   The cover must tear even if three.js is slow or fails — ui.js
+   syncs with window.__coverTorn when it boots. */
+(function () {
+  var cover = document.getElementById('cover');
+  if (!cover) return;
+  function tear() {
+    if (window.__coverTorn) return;
+    window.__coverTorn = true;
+    cover.classList.add('torn');
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function () { cover.hidden = true; }, reduced ? 80 : 1150);
+  }
+  cover.addEventListener('click', tear);
+  cover.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tear(); }
+  });
+})();
+</script>
 
 <!-- Loader -->
 <div id="loader" role="status" aria-label="Loading the room">
@@ -271,6 +291,6 @@
   <p>Merry Christmas. Fold something for someone.</p>
 </footer>
 
-<script type="module" src="js/main.js?v=11"></script>
+<script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>

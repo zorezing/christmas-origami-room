@@ -2,8 +2,8 @@
 // v11: dog and fox come from js/dog-profile.mjs / js/fox-profile.mjs
 // (corner-pocket chain profile unions, iteration 2); their v10 SPECS
 // below are retained unused. Ducks still build from SPECS[2..3].
-import { buildDogAsset } from './dog-profile.mjs?v=11';
-import { fox as foxAsset } from './fox-profile.mjs?v=11';
+import { buildDogAsset } from './dog-profile.mjs?v=12';
+import { fox as foxAsset } from './fox-profile.mjs?v=12';
 //
 // Design (blueprint profile-first figurine, documented simplification):
 // each animal is ONE square sheet tiled exactly. The root face is an

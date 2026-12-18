@@ -91,7 +91,7 @@ export function createUI(handlers = {}) {
     loaderLabel = $('loader-label'), hint = $('hint'), card = $('animal-card'),
     inspect = $('inspect'), live = $('live-region'), soundBtn = $('sound-toggle');
 
-  let torn = false, cardAnimalId = null, lastFocus = null;
+  let torn = !!window.__coverTorn, cardAnimalId = null, lastFocus = null;
 
   /* ---------- announcements ---------- */
   function announce(msg) {
@@ -104,6 +104,7 @@ export function createUI(handlers = {}) {
   function tearCover() {
     if (torn || !cover) return;
     torn = true;
+    window.__coverTorn = true;
     cover.classList.add('torn');
     announce('The cover tears open. A warm Christmas room, with paper animals on the table.');
     onCoverTorn();

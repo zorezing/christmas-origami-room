@@ -1,6 +1,6 @@
 // origami-assets.js — adapt authored crease patterns to the fold engine's
 // analytic schema (blueprint §10). Pure JS, no Three: node-testable.
-import { assets as patternAssets } from './patterns.js?v=11';
+import { assets as patternAssets } from './patterns.js?v=12';
 import { compileAsset, validateAsset, rad } from './fold-engine.js';
 
 export function toEngineAsset(p) {
