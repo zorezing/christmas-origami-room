@@ -2,17 +2,17 @@
 // Blueprint: explicit state machine owns selection/fold target; single fold
 // timeline scalar t (1=folded, 0=flat); camera director owns camera; UI owns DOM.
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=2';
-import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=2';
-import { ANIMALS, loadAnimals, makeInspectClone } from './origami.js?v=2';
-import { createMachine } from './state.js?v=2';
-import { createCameraDirector } from './camera.js?v=2';
-import { createUI } from './ui.js?v=2';
+import { buildRoom } from './room.js?v=5';
+import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=5';
+import { ANIMALS, loadAnimals, makeInspectClone } from './origami.js?v=5';
+import { createMachine } from './state.js?v=5';
+import { createCameraDirector } from './camera.js?v=5';
+import { createUI } from './ui.js?v=5';
 
 const $ = id => document.getElementById(id);
 let ui, machine, director, rendererKit, scene, camera, lighting, room, animals;
 let selected = null;            // animal record
-let foldT = 1, foldTarget = 1;  // canonical timeline, main is sole owner
+let foldT = 1, foldTarget = 1, foldAnim = null;  // canonical timeline, main is sole owner
 let inspect = null;             // {renderer, scene, camera, group, animal, rot, zoom}
 let dragging = false, downPos = null, lastClick = { id: null, time: 0 };
 const clock = new THREE.Clock();
@@ -97,26 +97,26 @@ function openInspect(a, queueUnfold) {
   const cloneGroup = makeInspectClone(a);
   const clone = { group: cloneGroup, setFold: t => cloneGroup.setFold(t) };
   inspect.group = new THREE.Group();
-  clone.group.scale.setScalar(1.55);
-  clone.group.position.y = -0.30;
+  clone.group.scale.setScalar(0.82);
+  clone.group.position.y = -0.28;
   inspect.group.add(clone.group);
   inspect.clone = clone; inspect.animal = a;
   inspect.rot = { x: 0.12, y: -0.45 }; inspect.zoom = 1;
-  inspect.group.position.y = reduced ? 0.18 : -1.1;
+  inspect.group.position.y = 0.42;
   inspect.scene.add(inspect.group);
   resizeInspect();
   ui.showInspect({ title:a.def.label, body:a.def.content.title, hint:'drag to rotate · scroll to zoom · double-click or button to unfold', unfoldLabel:'🐾 unfold it' });
   machine.dispatch({ type: 'FOCUS_COMPLETE' });
-  if (!reduced) window.gsap.to(inspect.group.position, { y: 0.18, duration: 1.0, ease: 'power3.out' });
+  if (!reduced) window.gsap.fromTo(inspect.group.position, { y: 0.05 }, { y: 0.42, duration: 0.9, ease: 'power3.out' });
   if (queueUnfold) toggleUnfold();
 }
 
 function toggleUnfold() {
   const s = machine.state;
   if (s === 'Inspecting' || s === 'FoldPaused') {
-    if (machine.dispatch({ type: 'UNFOLD' })) { foldTarget = 0; ui.rustle?.(); }
+    if (machine.dispatch({ type: 'UNFOLD' })) { foldTarget = 0; foldAnim={from:foldT,to:0,start:performance.now(),dur:reduced?400:3200*Math.abs(foldT)}; ui.rustle?.(); }
   } else if (s === 'Reading' || s === 'Unfolding') {
-    if (machine.dispatch({ type: 'REFOLD' })) { foldTarget = 1; ui.rustle?.(); }
+    if (machine.dispatch({ type: 'REFOLD' })) { foldTarget = 1; foldAnim={from:foldT,to:1,start:performance.now(),dur:reduced?400:3200*Math.abs(1-foldT)}; ui.rustle?.(); }
   }
   syncUI();
 }
@@ -124,7 +124,7 @@ function toggleUnfold() {
 function closeInspect() {
   const s = machine.state;
   if (s === 'Reading' || s === 'Unfolding' || s === 'FoldPaused') {
-    machine.dispatch({ type: 'BACK' }); foldTarget = 1; // refold, then return (tick completes)
+    machine.dispatch({ type: 'BACK' }); foldTarget = 1; foldAnim={from:foldT,to:1,start:performance.now(),dur:reduced?400:3200*Math.abs(1-foldT)};
     return;
   }
   if (machine.dispatch({ type: 'BACK' })) finishReturn();
@@ -186,23 +186,21 @@ function resizeInspect() {
 }
 
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (document.hidden) return;
   director?.tick();
   lighting?.update(t, dt, room);
   // canonical fold timeline: sole owner, deterministic, reversible
   const s = machine.state;
-  if ((s === 'Unfolding' || s === 'Refolding') && foldT !== foldTarget) {
-    const speed = reduced ? 2.5 : 0.32; // full unfold ~3.1s
-    const dir = Math.sign(foldTarget - foldT);
-    foldT += dir * Math.min(dt * speed, Math.abs(foldTarget - foldT));
+  if ((s === 'Unfolding' || s === 'Refolding') && foldAnim) {
+    const k = Math.min(1, (performance.now() - foldAnim.start) / Math.max(1, foldAnim.dur));
+    const e = k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k+2, 3) / 2;
+    foldT = foldAnim.from + (foldAnim.to - foldAnim.from) * e;
     inspect?.clone?.setFold(foldT);
-    if (foldT === foldTarget) {
-      if (foldTarget === 0) machine.dispatch({ type: 'FOLD_COMPLETE' });
-      else {
-        machine.dispatch({ type: 'FOLD_COMPLETE' });
-        if (machine.state === 'Returning') finishReturn();
-      }
+    if (k >= 1) {
+      foldT = foldTarget; foldAnim = null;
+      machine.dispatch({ type: 'FOLD_COMPLETE' });
+      if (machine.state === 'Returning') finishReturn();
       syncUI();
     }
   }
@@ -214,7 +212,7 @@ function tick() {
       inspect.rot.y += (0 - inspect.rot.y) * Math.min(1, dt * 2);
     inspect.group.rotation.x = inspect.rot.x * (1 - flat * 0.85);
     inspect.group.rotation.y = inspect.rot.y;
-    inspect.camera.position.set(0, 0.18, 1.35 * inspect.zoom);
+    inspect.camera.position.set(0, 0.15, 1.55 * inspect.zoom);
     inspect.camera.lookAt(0, 0, 0);
     inspect.renderer.render(inspect.scene, inspect.camera);
   }

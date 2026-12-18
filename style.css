@@ -21,7 +21,7 @@ button{font:inherit;cursor:pointer}
 /* ---------- cover: tear-open paper ---------- */
 #cover{position:fixed;inset:0;z-index:120;display:grid;place-items:center}
 #cover[hidden]{display:none}
-.cover-half{position:absolute;top:0;bottom:0;width:51%;
+.cover-half{position:absolute;top:0;bottom:0;width:57%;
   background:
     radial-gradient(120% 90% at 50% 30%,#fdf3dd 0%,var(--paper) 55%,#e8d3ac 100%);
   transition:transform 1.05s cubic-bezier(.6,.02,.3,1),opacity .9s ease .15s;

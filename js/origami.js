@@ -106,7 +106,7 @@ function paperMaterial(color) {
 
 // ------------------------------------------------------------- note sheet --
 
-const SHEET_SIZE = 0.34; // local units; main scales the group for inspect
+const SHEET_SIZE = 0.52; // local units; main scales the group for inspect
 
 function seededRandom(seed) {
   let s = seed >>> 0;
