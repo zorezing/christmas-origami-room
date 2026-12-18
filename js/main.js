@@ -97,17 +97,17 @@ function openInspect(a, queueUnfold) {
   const cloneGroup = makeInspectClone(a);
   const clone = { group: cloneGroup, setFold: t => cloneGroup.setFold(t) };
   inspect.group = new THREE.Group();
-  clone.group.scale.setScalar(0.82);
+  clone.group.scale.setScalar(0.58);
   clone.group.position.y = -0.28;
   inspect.group.add(clone.group);
   inspect.clone = clone; inspect.animal = a;
   inspect.rot = { x: 0.12, y: -0.45 }; inspect.zoom = 1;
-  inspect.group.position.y = 0.42;
+  inspect.group.position.y = 0.16;
   inspect.scene.add(inspect.group);
   resizeInspect();
   ui.showInspect({ title:a.def.label, body:a.def.content.title, hint:'drag to rotate · scroll to zoom · double-click or button to unfold', unfoldLabel:'🐾 unfold it' });
   machine.dispatch({ type: 'FOCUS_COMPLETE' });
-  if (!reduced) window.gsap.fromTo(inspect.group.position, { y: 0.05 }, { y: 0.42, duration: 0.9, ease: 'power3.out' });
+  if (!reduced) window.gsap.fromTo(inspect.group.position, { y: -0.05 }, { y: 0.16, duration: 0.9, ease: 'power3.out' });
   if (queueUnfold) toggleUnfold();
 }
 
@@ -212,7 +212,7 @@ function tick() {
       inspect.rot.y += (0 - inspect.rot.y) * Math.min(1, dt * 2);
     inspect.group.rotation.x = inspect.rot.x * (1 - flat * 0.85);
     inspect.group.rotation.y = inspect.rot.y;
-    inspect.camera.position.set(0, 0.15, 1.55 * inspect.zoom);
+    inspect.camera.position.set(0, 0.10, 1.8 * inspect.zoom);
     inspect.camera.lookAt(0, 0, 0);
     inspect.renderer.render(inspect.scene, inspect.camera);
   }
