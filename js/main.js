@@ -2,16 +2,18 @@
 // Selection focuses the camera and slides the animal to the tabletop pad;
 // the SAME sheet unfolds on the table (no overlay clone, no fade).
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=8';
-import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=8';
-import { loadAnimals, TABLE } from './origami.js?v=8';
-import { createMachine } from './state.js?v=8';
-import { createCameraDirector } from './camera.js?v=8';
-import { createUI } from './ui.js?v=8';
+import { buildRoom } from './room.js?v=9';
+import { createRenderer, setupLighting, detectQuality } from './lighting.js?v=9';
+import { loadAnimals, TABLE } from './origami.js?v=9';
+import { createMachine } from './state.js?v=9';
+import { createCameraDirector, steerToReadingOrbit } from './camera.js?v=9';
+import { createUI } from './ui.js?v=9';
 
 const $ = id => document.getElementById(id);
 let ui, machine, director, rendererKit, scene, camera, lighting, room, animals;
 let selected = null, dragging = false, downPos = null, lastClick = { id: null, time: 0 };
+let focusToken = 0; // invalidates stale focus-completion timers (Esc/retarget)
+let focusDeadline = 0, focusAnimal = null, focusQueue = false;
 let orbit = { yaw: 0.35, pitch: 0.62, dist: 0.95 };
 const clock = new THREE.Clock();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,6 +29,7 @@ function announceFor(state) {
 }
 
 async function boot() {
+  window.gsap?.ticker?.lagSmoothing(0);
   ui = createUI({ onSelect: id => selectAnimal(id), onCoverTorn: () => ui.hideLoader() });
   machine = createMachine(({ to }) => { announceFor(to); syncControls(); });
   try {
@@ -74,21 +77,59 @@ function syncControls() {
   $('ctl-skip').disabled = !['Inspecting','Unfolding','Refolding','FoldPaused'].includes(s);
 }
 
+// Slide an animal across the tabletop with a shallow lift arc (never
+// through the table, never a fade). Kills any in-flight placement tween.
+function slideTo(a, x, z, yaw, dur) {
+  a._slideTween?.kill();
+  window.gsap.killTweensOf(a.placement.rotation);
+  const from = { x: a.placement.position.x, z: a.placement.position.z };
+  const p = { t: 0 };
+  a._slideTween = window.gsap.to(p, { t: 1, duration: dur, ease: 'power2.inOut',
+    onUpdate: () => {
+      a.placement.position.set(
+        from.x + (x - from.x) * p.t,
+        TABLE.topY + Math.sin(p.t * Math.PI) * 0.02,
+        from.z + (z - from.z) * p.t);
+    },
+    onComplete: () => a.placement.position.set(x, TABLE.topY, z) });
+  window.gsap.to(a.placement.rotation, { y: yaw, duration: dur, ease: 'power2.inOut' });
+}
+
+// Move every non-selected animal aside to a corner clear slot so the flat
+// sheet on the pad (up to 0.34 m square) is fully unobstructed and nothing
+// interpenetrates during unfold. Greedy nearest-slot assignment keeps each
+// animal in its own quadrant, so paths head outward, never across the pad.
+// Finishes before the selected animal settles (0.7 s < 0.9 s focus).
+function clearOthers(sel, dur) {
+  const others = [...animals.values()].filter(o => o !== sel);
+  const pairs = [];
+  for (const o of others)
+    TABLE.clearSlots.forEach((s, i) =>
+      pairs.push({ o, i, d: Math.hypot(o.placement.position.x - s.x, o.placement.position.z - s.z) }));
+  pairs.sort((p, q) => p.d - q.d);
+  const usedSlot = new Set(), placed = new Set();
+  for (const { o, i } of pairs) {
+    if (placed.has(o) || usedSlot.has(i)) continue;
+    placed.add(o); usedSlot.add(i);
+    const s = TABLE.clearSlots[i];
+    slideTo(o, s.x, s.z, o.homeYaw, dur);
+  }
+}
+
 function selectAnimal(id, queueUnfold = false) {
   const a = animals?.get(id); if (!a) return;
   if (machine.state === 'Focusing' && selected === a) { machine.dispatch({ type: 'QUEUE_UNFOLD' }); return; }
   if (!machine.dispatch({ type: 'SELECT', id })) return;
   selected = a; director?.setScrollEnabled(false); ui.hideCard();
   orbit = { yaw: 0.35, pitch: 0.62, dist: a.def.paperSizeM > 0.25 ? 1.0 : 0.75 };
-  // slide to pad (shallow arc), turn to face viewer; camera to inspect pose
+  // others aside first, selected slides to pad, turns to face viewer
   const dur = reduced ? 0 : 0.9;
-  window.gsap.to(a.placement.position, { x: PAD.x, z: PAD.z, duration: dur, ease: 'power2.inOut',
-    onUpdate: () => { a.placement.position.y = TABLE.topY + Math.sin(Math.min(1, this?.progress?.() || 0) * Math.PI) * 0.02; },
-    onComplete: () => { a.placement.position.y = TABLE.topY; } });
-  window.gsap.to(a.placement.rotation, { y: 0, duration: dur, ease: 'power2.inOut' });
+  clearOthers(a, reduced ? 0 : 0.7);
+  slideTo(a, PAD.x, PAD.z, 0, dur);
   applyOrbit(true);
+  const token = ++focusToken; focusDeadline = performance.now() + (reduced ? 0 : 950); focusAnimal = a; focusQueue = queueUnfold;
   setTimeout(() => {
-    window.gsap.killTweensOf(a.placement.position); window.gsap.killTweensOf(a.placement.rotation);
+    if (token !== focusToken || selected !== a) return; // superseded/Esc'd
     window.gsap.killTweensOf(camera.position); window.gsap.killTweensOf(director.lookTarget);
     a.placement.position.set(PAD.x, TABLE.topY, PAD.z); a.placement.rotation.y = 0;
     applyOrbit(false);
@@ -101,10 +142,10 @@ function selectAnimal(id, queueUnfold = false) {
 
 function applyOrbit(animate = false) {
   if (!selected) return;
-  const target = new THREE.Vector3(PAD.x, TABLE.topY + 0.09, PAD.z);
+  const target = new THREE.Vector3(PAD.x, TABLE.topY + (orbit.targetLift ?? 0.09), PAD.z);
   const pos = new THREE.Vector3(
     PAD.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist,
-    TABLE.topY + 0.09 + Math.sin(orbit.pitch) * orbit.dist,
+    TABLE.topY + (orbit.targetLift ?? 0.09) + Math.sin(orbit.pitch) * orbit.dist,
     PAD.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist);
   if (animate && !reduced) {
     window.gsap.to(camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: 0.9, ease: 'power2.inOut', overwrite: 'auto' });
@@ -138,12 +179,13 @@ function closeInspect() {
   if (machine.dispatch({ type: 'BACK' })) finishReturn();
 }
 function finishReturn() {
+  focusToken++; // cancel any pending focus-completion snap (Esc in Focusing)
   const a = selected;
-  if (a) {
-    const dur = reduced ? 0 : 0.9;
-    window.gsap.to(a.placement.position, { x: a.home.x, y: TABLE.topY, z: a.home.z, duration: dur, ease: 'power2.inOut' });
-    window.gsap.to(a.placement.rotation, { y: a.homeYaw, duration: dur, ease: 'power2.inOut' });
-  }
+  const dur = reduced ? 0 : 0.9;
+  // Everyone goes home: selected from the pad, others from their clear slots.
+  if (animals) for (const o of animals.values())
+    slideTo(o, o.home.x, o.home.z, o.homeYaw, dur);
+  else if (a) slideTo(a, a.home.x, a.home.z, a.homeYaw, dur);
   director?.setScrollEnabled(true); director?.returnHome(reduced ? 0 : 0.9);
   machine.dispatch({ type: 'RETURN_COMPLETE' });
   selected = null; syncControls();
@@ -194,17 +236,35 @@ function bindControls() {
 function bindPointer(canvas) {
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   let last = null;
-  canvas.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; last = [e.clientX, e.clientY]; dragging = false; });
-  canvas.addEventListener('pointermove', e => {
-    if (!downPos || !selected || machine.state === 'RoomIdle') return;
+  // The hint pill is non-interactive but sits over the canvas centre-bottom;
+  // never let it (or any passive overlay) swallow a scene click.
+  const hint = $('hint'); if (hint) hint.style.pointerEvents = 'none';
+  // Listen on window, not just the canvas: fixed UI overlays (hint, card,
+  // loader remnants) must not block picking. Clicks that land on real
+  // controls/content are excluded by target; everything else is a scene
+  // click. (The cover keeps its own tear handler and is excluded here.)
+  const isSceneTarget = t => !(t instanceof Element) ||
+    !t.closest('button, a, input, select, textarea, #cover, #loader, ' +
+      '#animal-card, #animal-list, #stage-controls, #letter-reader, ' +
+      '#sound-toggle, .content-section, #credits, .skip-link');
+  addEventListener('pointerdown', e => {
+    if (!isSceneTarget(e.target)) { downPos = null; return; }
+    downPos = [e.clientX, e.clientY]; last = [e.clientX, e.clientY]; dragging = false;
+  });
+  addEventListener('pointermove', e => {
+    if (!downPos) return;
+    // Drag threshold applies in every state: a scroll/orbit drag that ends
+    // over an animal must not select it on release.
     if (Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 8) dragging = true;
-    if (!dragging) return;
+    if (!dragging || !selected || machine.state === 'RoomIdle') { last = [e.clientX, e.clientY]; return; }
     orbit.yaw = THREE.MathUtils.clamp(orbit.yaw - (e.clientX - last[0]) * 0.006, -1.1, 1.1);
     orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - last[1]) * 0.005, 0.18, 1.35);
     last = [e.clientX, e.clientY]; applyOrbit();
   });
-  canvas.addEventListener('pointerup', e => {
-    const wasDrag = dragging; dragging = false; downPos = null;
+  addEventListener('pointerup', e => {
+    if (!downPos || !isSceneTarget(e.target)) { dragging = false; downPos = null; return; }
+    const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+    const wasDrag = dragging || moved > 8; dragging = false; downPos = null;
     if (wasDrag) return;
     if (machine.state !== 'RoomIdle') {
       const now = performance.now();
@@ -212,7 +272,11 @@ function bindPointer(canvas) {
       lastClick = { id: selected?.def.id, time: now };
       return;
     }
-    mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    const r = canvas.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1,
+              -((e.clientY - r.top) / r.height) * 2 + 1);
+    camera.updateMatrixWorld();
+    for (const a of animals.values()) a.placement.updateMatrixWorld(true);
     ray.setFromCamera(mouse, camera);
     const hit = ray.intersectObjects([...animals.values()].map(a => a.pickProxy), false)[0];
     if (!hit) return;
@@ -224,7 +288,7 @@ function bindPointer(canvas) {
   canvas.addEventListener('wheel', e => {
     if (!selected || machine.state === 'RoomIdle') return;
     e.preventDefault();
-    orbit.dist = THREE.MathUtils.clamp(orbit.dist * (e.deltaY > 0 ? 1.09 : 0.92), 0.45, 1.6);
+    orbit.dist = THREE.MathUtils.clamp(orbit.dist * (e.deltaY > 0 ? 1.09 : 0.92), 0.32, 1.6);
     applyOrbit();
   }, { passive: false });
 }
@@ -236,6 +300,14 @@ function onResize() {
 
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  if (machine?.state === 'Focusing' && focusAnimal && performance.now() > focusDeadline) {
+    const a = focusAnimal; focusAnimal = null; focusToken++;
+    a.placement.position.set(PAD.x, TABLE.topY, PAD.z); a.placement.rotation.y = 0;
+    applyOrbit(false);
+    machine.dispatch({ type: 'FOCUS_COMPLETE' });
+    if (machine.state === 'Unfolding' || focusQueue) startFold(0);
+    syncControls();
+  }
   if (document.hidden) return;
   director?.tick();
   lighting?.update(t, dt, room);
@@ -245,8 +317,7 @@ function tick() {
     const bar = $('ctl-progress'); if (bar) bar.value = Math.round(frac * 100);
     // reading camera: widen + steepen as sheet flattens
     if (machine.state === 'Unfolding') {
-      orbit.pitch += ((0.35 + frac * 0.85) - orbit.pitch) * Math.min(1, dt * 1.6);
-      orbit.yaw += (0 - orbit.yaw) * Math.min(1, dt * 1.6);
+      steerToReadingOrbit(orbit, selected.def.paperSizeM, frac, dt, innerWidth / innerHeight);
       applyOrbit();
     }
     if (done) {

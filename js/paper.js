@@ -40,16 +40,20 @@ export const PAPER_DEFAULTS = Object.freeze({
   thicknessM: 0.00012, // 0.12 mm visual paper thickness
   layerSpreadMaxM: 0.00036, // total layer-offset spread cap (<= 0.4 mm)
   layerStepMaxM: 0.00003, // per-rank step cap for few-face sheets
-  innerColor: '#f8f1de',
+  innerColor: '#fffaf0', // near-white cream: max contrast under the ink
   outerColor: '#e8e0cc',
   edgeColor: '#efe6d0',
-  inkColor: '#33304e',
+  inkColor: '#1c110a', // near-black brown (was pale indigo #33304e)
   roughnessInner: 0.9,
   roughnessOuter: 0.86,
 });
 
-const HAND_FONT =
-  "'Segoe Print','Segoe Script','Bradley Hand','Comic Sans MS','Comic Neue',cursive";
+// Bold serif, not a handwriting stack: no webfont is loaded, so
+// 'Segoe Print'/cursive fallbacks vary wildly by OS and render thin at
+// reading distance. Georgia/Times bold is everywhere, thick-stroked and
+// metrically predictable, so the auto-fit below can use the sheet fully.
+const NOTE_FONT =
+  "Georgia,'Iowan Old Style','Palatino Linotype','Book Antiqua','Times New Roman',serif";
 const IDENTITY_ELEMENTS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 // ---------------------------------------------------------------- utilities
@@ -220,79 +224,124 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
-// Draw the handwritten note. Margins 8% (blueprint §9.2); body font
-// auto-shrinks until the letter fits, floor 25px at 1024 (scaled).
+// Draw the note on the inner surface (same sheet, paper-space UVs —
+// blueprint §9.2). Readability rules, learned from the pale/small fail:
+// near-black ink at full alpha, bold serif strokes, the largest body
+// size that fits the safe area, tight-but-airy leading, and the block
+// vertically centred in the safe area so heading/signature stay clear
+// of the sheet edges (and of the DOM controls below the sheet).
+// Safe area: 7.5% side margins, 6.8% top, 6.2% bottom.
 function drawNote(ctx, asset, size) {
   const content = normalizeContent(asset.content);
-  const ink = parseColor(content.inkColor, PAPER_DEFAULTS.inkColor);
-  const margin = size * 0.08;
-  const maxWidth = size - margin * 2;
-  const rng = mulberry32(0x9e3779b9);
-  ctx.fillStyle = cssColor(ink, 0.92);
+  // Deepen any author ink halfway to near-black brown: hue family is
+  // kept, contrast on cream paper is guaranteed (~17:1 for the default).
+  const rawInk = parseColor(content.inkColor, PAPER_DEFAULTS.inkColor);
+  const deep = parseColor('#160c06', '#160c06');
+  const ink = {
+    r: rawInk.r * 0.45 + deep.r * 0.55,
+    g: rawInk.g * 0.45 + deep.g * 0.55,
+    b: rawInk.b * 0.45 + deep.b * 0.55,
+  };
+  const marginX = size * 0.075;
+  const marginTop = size * 0.068;
+  const marginBottom = size * 0.062;
+  const maxWidth = size - marginX * 2;
+  const available = size - marginTop - marginBottom;
+  ctx.fillStyle = cssColor(ink, 1);
   ctx.textBaseline = 'alphabetic';
 
   const layout = (bodyPx) => {
-    const titlePx = Math.round(bodyPx * 1.45);
-    const lineH = bodyPx * 1.5;
+    const titlePx = Math.round(bodyPx * 1.62);
+    const sigPx = Math.round(bodyPx * 1.08);
     const blocks = [];
     let height = 0;
     if (content.title) {
-      ctx.font = `600 ${titlePx}px ${HAND_FONT}`;
+      ctx.font = `700 ${titlePx}px ${NOTE_FONT}`;
       const lines = wrapText(ctx, content.title, maxWidth);
-      blocks.push({ kind: 'title', lines, px: titlePx, lineH: titlePx * 1.35 });
-      height += lines.length * titlePx * 1.35 + bodyPx * 0.7;
+      const lineH = titlePx * 1.22;
+      const ruleGap = bodyPx * 0.42; // space for the flourish rule
+      blocks.push({ kind: 'title', lines, px: titlePx, lineH, ruleGap });
+      height += lines.length * lineH + ruleGap + bodyPx * 0.55;
     }
-    ctx.font = `${bodyPx}px ${HAND_FONT}`;
+    ctx.font = `600 ${bodyPx}px ${NOTE_FONT}`;
     for (const para of content.paragraphs) {
       const lines = wrapText(ctx, para, maxWidth);
+      const lineH = bodyPx * 1.42;
       blocks.push({ kind: 'body', lines, px: bodyPx, lineH });
-      height += lines.length * lineH + bodyPx * 0.55;
+      height += lines.length * lineH + bodyPx * 0.42;
     }
     if (content.signature) {
-      const lines = wrapText(ctx, content.signature, maxWidth);
-      blocks.push({ kind: 'signature', lines, px: bodyPx, lineH });
-      height += bodyPx * 0.4 + lines.length * lineH;
+      ctx.font = `italic 700 ${sigPx}px ${NOTE_FONT}`;
+      const lines = wrapText(ctx, content.signature, maxWidth * 0.92);
+      const lineH = sigPx * 1.35;
+      blocks.push({ kind: 'signature', lines, px: sigPx, lineH });
+      height += bodyPx * 0.35 + lines.length * lineH;
     }
     return { blocks, height, bodyPx };
   };
 
-  const available = size - margin * 2;
+  // Largest body size that fits; step 1px for a tight fit. The floor is
+  // only a preference — keep shrinking rather than truncating the note.
   let chosen = null;
-  for (let px = Math.round(size * 0.044); px >= Math.round(size * 0.024); px -= 2) {
+  const startPx = Math.round(size * 0.054);
+  const floorPx = Math.max(16, Math.round(size * 0.02));
+  for (let px = startPx; px >= floorPx; px -= 1) {
     chosen = layout(px);
     if (chosen.height <= available) break;
   }
 
-  let y = margin + chosen.bodyPx; // first baseline
-  const bottomLimit = size - margin * 0.6;
+  const slack = Math.max(0, available - chosen.height);
+  let y = marginTop + slack * 0.42; // block top; heading clear of edge
+  const bottomLimit = size - marginBottom * 0.55;
   for (const block of chosen.blocks) {
-    if (block.kind === 'signature') y += chosen.bodyPx * 0.4;
+    if (block.kind === 'signature') y += chosen.bodyPx * 0.35;
     ctx.font = block.kind === 'title'
-      ? `600 ${block.px}px ${HAND_FONT}`
-      : `${block.px}px ${HAND_FONT}`;
+      ? `700 ${block.px}px ${NOTE_FONT}`
+      : block.kind === 'signature'
+        ? `italic 700 ${block.px}px ${NOTE_FONT}`
+        : `600 ${block.px}px ${NOTE_FONT}`;
     for (const line of block.lines) {
-      if (y > bottomLimit) return; // truncate rather than spill off-sheet
+      const baseline = y + block.px * 0.82;
+      if (baseline > bottomLimit) return; // last-resort guard, see fit loop
       const w = ctx.measureText(line).width;
-      const x = block.kind === 'signature' ? size - margin - w : margin;
-      // Slight per-line tilt/wobble so it reads as handwriting, not print.
-      ctx.save();
-      ctx.translate(x, y + (rng() - 0.5) * 2);
-      ctx.rotate((rng() - 0.5) * 0.008);
-      ctx.fillText(line, 0, 0);
-      ctx.restore();
-      if (block.kind === 'signature' && content.doodle !== false && line === block.lines[block.lines.length - 1]) {
-        drawHeart(ctx, size - margin + size * 0.012, y - block.px * 0.32, block.px * 0.30, ink);
+      const x = block.kind === 'title'
+        ? (size - w) / 2
+        : block.kind === 'signature'
+          ? size - marginX - w - block.px * 0.85 // room for the heart
+          : marginX;
+      ctx.fillText(line, x, baseline);
+      if (block.kind === 'signature' && content.doodle !== false &&
+          line === block.lines[block.lines.length - 1]) {
+        drawHeart(ctx, size - marginX - block.px * 0.34,
+          baseline - block.px * 0.34, block.px * 0.34, ink);
       }
       y += block.lineH;
     }
-    y += block.kind === 'title' ? chosen.bodyPx * 0.7 : chosen.bodyPx * 0.55;
+    if (block.kind === 'title') {
+      // Short ink rule under the heading so it reads as a heading even
+      // at a glance / under warm light.
+      const ruleW = Math.min(size * 0.34, maxWidth * 0.55);
+      const ruleY = y + block.ruleGap * 0.45;
+      ctx.save();
+      ctx.strokeStyle = cssColor(ink, 0.6);
+      ctx.lineWidth = Math.max(2, size / 340);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo((size - ruleW) / 2, ruleY);
+      ctx.lineTo((size + ruleW) / 2, ruleY);
+      ctx.stroke();
+      ctx.restore();
+      y += block.ruleGap + chosen.bodyPx * 0.55;
+    } else if (block.kind === 'body') {
+      y += chosen.bodyPx * 0.42;
+    }
   }
 }
 
 function drawHeart(ctx, cx, cy, s, ink) {
   ctx.save();
-  ctx.strokeStyle = cssColor(ink, 0.75);
-  ctx.lineWidth = Math.max(1.5, s * 0.12);
+  ctx.strokeStyle = cssColor(ink, 0.92);
+  ctx.lineWidth = Math.max(2.2, s * 0.17);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(cx, cy + s * 0.85);
@@ -303,7 +352,7 @@ function drawHeart(ctx, cx, cy, s, ink) {
 }
 
 /**
- * Inner/message-side texture: cream paper, grain, handwritten note,
+ * Inner/message-side texture: cream paper, grain, bold-serif note,
  * crease marks (drawn last, subtle, so they cross the ink like real
  * pressed creases). Returns a THREE.CanvasTexture when THREE is given,
  * otherwise the raw canvas.
@@ -315,16 +364,78 @@ export function makeNoteTexture(asset, THREE, opts = {}) {
   const base = parseColor(asset.innerColor, PAPER_DEFAULTS.innerColor);
   ctx.fillStyle = cssColor(base);
   ctx.fillRect(0, 0, size, size);
-  drawGrain(ctx, size, mulberry32(0x51ab3), 0.8);
+  drawGrain(ctx, size, mulberry32(0x51ab3), 0.5); // quieter behind ink
   drawNote(ctx, asset, size);
-  drawCreases(ctx, asset, size, 0.85);
+  // Creases over the ink like real pressed folds, stronger than before
+  // (dark line ~0.20 alpha) but still well under the ink's contrast.
+  drawCreases(ctx, asset, size, 1.3);
   drawEdgeVignette(ctx, size);
   return toCanvasTexture(canvas, THREE, opts);
 }
 
+// Printed outer art (patterns.js outerArt contract): per-face shades and
+// eye/nose/beak/leg ink in paper-space (u,v), drawn at canvas
+// (u*size, (1-v)*size) like the crease marks so ink lands on the intended
+// panel and folds rigidly with it. Face shades are keyed by the face-id
+// token prefixing each face role ("<faceId>: <description>"), which the
+// origami-assets adapter preserves while renumbering face ids. The art
+// object travels on asset.outerArt, or asset.content.outerArt when it
+// arrives through that adapter. Absent art => plain coloured paper.
+function drawOuterArt(ctx, asset, size) {
+  const art = asset.outerArt || (asset.content && asset.content.outerArt);
+  if (!art) return;
+  const X = (u) => u * size;
+  const Y = (v) => (1 - v) * size;
+  const trace = (pts) => {
+    ctx.beginPath();
+    pts.forEach(([u, v], i) => (i === 0 ? ctx.moveTo(X(u), Y(v)) : ctx.lineTo(X(u), Y(v))));
+  };
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (art.faceShades && Array.isArray(asset.faces) && Array.isArray(asset.vertices)) {
+    for (const face of asset.faces) {
+      const key = String(face.role || '').split(':')[0].trim();
+      const fill = art.faceShades[key];
+      if (!fill || !Array.isArray(face.verts)) continue;
+      const pts = face.verts.map((vi) => asset.vertices[vi]).filter(Boolean);
+      if (pts.length < 3) continue;
+      trace(pts);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+  }
+  for (const shape of art.shapes || []) {
+    ctx.globalAlpha = shape.alpha ?? 1;
+    if (shape.type === 'ellipse' && Array.isArray(shape.c) && Array.isArray(shape.r)) {
+      ctx.beginPath();
+      ctx.ellipse(X(shape.c[0]), Y(shape.c[1]), shape.r[0] * size, shape.r[1] * size, 0, 0, Math.PI * 2);
+    } else if ((shape.type === 'poly' || shape.type === 'line') && Array.isArray(shape.pts)) {
+      trace(shape.pts);
+      if (shape.type === 'poly') ctx.closePath();
+    } else {
+      continue;
+    }
+    if (shape.fill) {
+      ctx.fillStyle = shape.fill;
+      ctx.fill();
+    }
+    if (shape.stroke) {
+      ctx.strokeStyle = shape.stroke;
+      ctx.lineWidth = Math.max(1, (shape.width ?? 0.006) * size);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /**
- * Outer-side texture: plain coloured paper (asset.outerColor) with
- * subtle grain and the same crease marks at identical UVs.
+ * Outer-side texture: coloured paper (asset.outerColor) with printed
+ * per-face shades and feature ink (drawOuterArt), subtle grain over the
+ * print, and the same crease marks at identical UVs as the inner side.
+ * The inner/message side is untouched by the outer art, so the flat
+ * sheet still ends note-side up with a readable message.
  */
 export function makeOuterTexture(asset, THREE, opts = {}) {
   const size = opts.textureSize ?? PAPER_DEFAULTS.textureSize;
@@ -333,7 +444,8 @@ export function makeOuterTexture(asset, THREE, opts = {}) {
   const base = parseColor(asset.outerColor, PAPER_DEFAULTS.outerColor);
   ctx.fillStyle = cssColor(base);
   ctx.fillRect(0, 0, size, size);
-  drawGrain(ctx, size, mulberry32(0x77c1d), 1);
+  drawOuterArt(ctx, asset, size);
+  drawGrain(ctx, size, mulberry32(0x77c1d), 0.55);
   drawCreases(ctx, asset, size, 1);
   drawEdgeVignette(ctx, size);
   return toCanvasTexture(canvas, THREE, opts);
@@ -517,7 +629,7 @@ export function buildPaperMesh(asset, THREE, opts = {}) {
   const innerMat = new THREE.MeshStandardMaterial({
     map: noteTex,
     bumpMap: noteTex, // creases/grain catch raking light, very subtle
-    bumpScale: 0.12,
+    bumpScale: 0.02,
     roughness: PAPER_DEFAULTS.roughnessInner,
     metalness: 0,
     side: THREE.FrontSide,
@@ -525,7 +637,7 @@ export function buildPaperMesh(asset, THREE, opts = {}) {
   const outerMat = new THREE.MeshStandardMaterial({
     map: outerTex,
     bumpMap: outerTex,
-    bumpScale: 0.12,
+    bumpScale: 0.02,
     roughness: PAPER_DEFAULTS.roughnessOuter,
     metalness: 0,
     side: THREE.FrontSide,

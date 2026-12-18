@@ -51,7 +51,36 @@ export const TRACKS = {
 
 const $ = (id) => document.getElementById(id);
 
+/**
+ * Reading-zone layout: the unfolded sheet now fills ~58% of viewport
+ * height with its near edge at ~82%, so the bottom-centre controls bar
+ * must stay a slim strip (top edge ≳86% of a typical viewport) instead
+ * of a tall card over the signature. style.css is owned elsewhere in
+ * this pass, so the scoped overrides are injected here; fold them into
+ * style.css when convenient and delete this. Title/hint shrink to one
+ * quiet line, buttons/progress compact, hint drops on small screens.
+ */
+function injectReadingZoneStyles() {
+  if (typeof document === 'undefined' || document.getElementById('reading-zone-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'reading-zone-styles';
+  style.textContent = `
+    #stage-controls{bottom:.65rem;padding:7px 14px 9px;max-width:min(96vw,720px)}
+    #stage-controls h2{display:inline-block;margin:0 .6rem 0 0;font-size:.98rem;vertical-align:middle}
+    #ctl-hint{display:inline-block;margin:0;font-size:.78rem;vertical-align:middle}
+    #stage-controls .inspect-actions{margin-top:5px;gap:7px}
+    #stage-controls .inspect-actions button{padding:6px 13px;font-size:.92rem;border-radius:999px}
+    #ctl-progress{height:6px;margin-top:6px}
+    @media (max-width:640px){
+      #ctl-hint{display:none}
+      #stage-controls{bottom:.5rem;padding:6px 10px 8px}
+      #stage-controls .inspect-actions button{padding:5px 10px;font-size:.85rem}
+    }`;
+  (document.head || document.documentElement).appendChild(style);
+}
+
 export function createUI(handlers = {}) {
+  injectReadingZoneStyles();
   const {
     onSelect = () => {}, onUnfoldToggle = () => {},
     onCloseInspect = () => {}, onCoverTorn = () => {},

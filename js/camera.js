@@ -14,6 +14,8 @@
  *   .setScrollEnabled(b)   pause/resume the scrub while inspecting
  *   .tick()                camera.lookAt(lookTarget)
  *   .currentShotIndex / .dispose()
+ * Plus pure reading-pose helpers: READING_ORBIT, readingOrbitFor(),
+ * steerToReadingOrbit() — main.js owns the orbit state and steers it.
  */
 import * as THREE from 'three';
 
@@ -21,13 +23,64 @@ export const SHOTS = [
   { name: 'front',   pos: [0, 2.1, 4.6],      look: [-0.1, 0.9, -0.8] },
   { name: 'dolly',   pos: [0.3, 1.8, 3.0],    look: [-0.15, 0.85, -0.4] },
   { name: 'approach',pos: [0.45, 1.45, 1.7],  look: [-0.1, 0.82, 0.0] },
-  { name: 'duck-white', animal: 'duck-white', pos: [-0.15, 1.25, 1.05], look: [0.16, 0.85, 0.42] },
-  { name: 'fox',     animal: 'fox',   pos: [0.15, 1.22, 0.85],  look: [-0.25, 0.88, 0.14] },
-  { name: 'duck-yellow', animal: 'duck-yellow', pos: [0.35, 1.18, 1.15], look: [-0.10, 0.84, 0.40] },
-  { name: 'dog',     animal: 'dog',   pos: [-0.05, 1.25, 0.95], look: [0.28, 0.88, 0.15] },
+  { name: 'duck-white', animal: 'duck-white', pos: [-0.15, 1.25, 1.05], look: [0.24, 0.85, 0.64] },
+  { name: 'fox',     animal: 'fox',   pos: [0.15, 1.22, 0.85],  look: [-0.38, 0.88, 0.30] },
+  { name: 'duck-yellow', animal: 'duck-yellow', pos: [0.35, 1.18, 1.15], look: [-0.22, 0.84, 0.64] },
+  { name: 'dog',     animal: 'dog',   pos: [-0.05, 1.25, 0.95], look: [0.40, 0.88, 0.30] },
   { name: 'pullback',pos: [1.1, 1.85, 2.6],   look: [-0.1, 0.85, -0.5] },
   { name: 'wide',    pos: [0, 2.2, 4.8],      look: [-0.1, 0.9, -0.8] },
 ];
+
+/**
+ * Reading pose (blueprint §12: 65–85° down, sheet fills the frame).
+ * The orbit state itself lives in main.js, so this is a pure helper it
+ * steers with — see steerToReadingOrbit. Distances scale with sheet
+ * size so every animal's note lands at the same screen size (the old
+ * fixed 1.0 m / 0.75 m left the sheet at ~37% / ~28% of viewport
+ * height; this puts it at ~58% at 16:9, heading at ~24% from the top
+ * and the near edge at ~82%, clear of the compacted bottom controls).
+ * Portrait viewports pull back so the sheet width still fits.
+ */
+export const READING_ORBIT = Object.freeze({
+  yaw: 0, // square-on: printed up-direction aligns with screen up
+  pitch: 1.3, // rad above horizon ≈ 74.5° down at the sheet
+  distPerPaperM: 2.0, // dist = 2.0 × paperSizeM (dog .68 m, duck .40 m)
+  targetLiftM: 0.02, // look target just above the sheet plane, not +0.09
+});
+
+export function readingOrbitFor(paperSizeM, aspect = 16 / 9) {
+  const L = Number.isFinite(paperSizeM) && paperSizeM > 0 ? paperSizeM : 0.3;
+  const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
+  const portraitPullback = Math.min(1.6, Math.max(1, 0.72 / a));
+  return {
+    yaw: READING_ORBIT.yaw,
+    pitch: READING_ORBIT.pitch,
+    dist: READING_ORBIT.distPerPaperM * L * portraitPullback,
+    targetLift: READING_ORBIT.targetLiftM,
+  };
+}
+
+/**
+ * Steer an orbit {yaw,pitch,dist,targetLift?} toward the reading pose
+ * as the sheet flattens (frac: 0 folded → 1 flat). Early in the unfold
+ * the goal stays wider/shallower so raised flaps stay in frame
+ * (blueprint §12); by frac=1 it is exactly readingOrbitFor().
+ * Frame-rate independent; mutates and returns `orbit`.
+ */
+export function steerToReadingOrbit(orbit, paperSizeM, frac, dt, aspect = 16 / 9) {
+  const goal = readingOrbitFor(paperSizeM, aspect);
+  const f = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 1));
+  const s = f * f * (3 - 2 * f); // smoothstep: close in late, not early
+  const pitchGoal = 0.88 + (goal.pitch - 0.88) * s;
+  const distGoal = goal.dist * (1.35 - 0.35 * s);
+  const k = 1 - Math.exp(-Math.max(0, dt || 0) * (1.6 + 2.4 * f));
+  orbit.yaw += (goal.yaw - orbit.yaw) * k;
+  orbit.pitch += (pitchGoal - orbit.pitch) * k;
+  orbit.dist += (distGoal - orbit.dist) * k;
+  const lift = Number.isFinite(orbit.targetLift) ? orbit.targetLift : 0.09;
+  orbit.targetLift = lift + (goal.targetLift - lift) * k;
+  return orbit;
+}
 
 const toVec = (v) => (v && v.isVector3 ? v : new THREE.Vector3(v[0], v[1], v[2]));
 
